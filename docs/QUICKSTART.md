@@ -127,20 +127,53 @@ Open the UI using the local/LAN URL printed by Vite.
 
 ## 3. Connect in UI
 
-Set:
-- Bridge Host:Port = `localhost:8787` when the browser runs on the same machine as the bridge
-- Bridge Host:Port = `<laptop-lan-ip>:8787` when the browser runs on another device
-- Car Host =:
-  - `192.168.4.1` in fallback AP mode
-  - `<car-lan-ip>` in local network mode
-- Car TCP Port = `100`
+### Choose your path
 
-Click `Connect Bridge + Car`.
+**Which firmware is on the car?**
+
+| Firmware | Tier | Connection mode to use |
+|---|---|---|
+| `ESP32_CameraServer_AP_simple` | Tier 2 (stable) | **Bridge mode** |
+| `ESP32_CameraServer_WS` | Tier 3 (WS/mDNS) | **Direct mode** (recommended) or Bridge mode |
+
+Not sure which tier? Check the serial monitor at boot — Tier 3 prints a version string starting with `smartcar4activities-esp32-ws`.
+
+---
+
+### Path A — Bridge mode (Tier 2 or Tier 3)
+
+Requires the Node.js bridge running from Step 2. The browser talks to the bridge over WebSocket; the bridge relays commands to the car over TCP port 100.
+
+1. In the UI, select **Connection: Bridge**.
+2. Set:
+   - Bridge Host:Port = `localhost:8787` (same machine) or `<laptop-lan-ip>:8787` (other device)
+   - Car Host = `192.168.4.1` (AP mode) or `<car-lan-ip>` (LAN mode)
+   - Car TCP Port = `100`
+3. Click `Connect Bridge + Car`.
 
 Expected:
 - `Bridge: online`
 - `Car TCP: online`
 - camera image visible
+
+---
+
+### Path B — Direct mode (Tier 3 only)
+
+The browser connects directly to the car's WebSocket endpoint. No bridge process needed — the Node.js bridge does not need to be running.
+
+Works best when the car is on your LAN (Option B from Step 1) or when only one device needs to connect.
+
+1. In the UI, select **Connection: Direct**.
+2. Set:
+   - Car Host = `<car-lan-ip>` or mDNS hostname (e.g. `hiro1.local`)
+3. Click `Connect`.
+
+Expected:
+- `Connected` status
+- camera image visible
+
+> **Note:** Direct mode uses the car's `/ws` WebSocket endpoint on port 80. In AP mode (`192.168.4.1`), direct mode also works but only one browser can connect at a time.
 
 ## 4. Safe Control Check (Manual)
 
@@ -167,7 +200,8 @@ Expected:
 
 ## Troubleshooting
 
-- If `Car TCP` drops: restart bridge and reconnect.
+- If `Car TCP` drops (bridge mode): restart bridge and reconnect.
+- If direct mode fails to connect: confirm the car is running Tier 3 firmware (`ESP32_CameraServer_WS`) and that mDNS resolves if using a `.local` hostname. Fall back to the raw LAN IP if unsure.
 - If the ESP32 falls back to AP mode: join `ELEGOO-...` and set Car Host back to `192.168.4.1`.
 - If the ESP32 is on your LAN: keep Bridge Host at `localhost:8787` only when the browser is on the same machine as the bridge. Otherwise use the bridge host machine's LAN IP.
 - If camera works but car does not move: verify ESP32<->UNO UART wiring.

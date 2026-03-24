@@ -47,12 +47,17 @@ fi
 PORT="${1:-$DEFAULT_PORT}"
 ARDUINO_CLI="$(resolve_arduino_cli)"
 
+GIT_HASH="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo "unknown")"
+
 printf 'Using arduino-cli: %s\n' "$ARDUINO_CLI"
 printf 'Sketch: %s\n' "$SKETCH_PATH"
 printf 'Port: %s\n' "$PORT"
 printf 'FQBN: %s\n' "$FQBN"
+printf 'Git hash: %s\n' "$GIT_HASH"
 
-"$ARDUINO_CLI" compile --fqbn "$FQBN" "$SKETCH_PATH"
+"$ARDUINO_CLI" compile --fqbn "$FQBN" \
+  --build-property "build.extra_flags=-DGIT_COMMIT_HASH=\\\"${GIT_HASH}\\\"" \
+  "$SKETCH_PATH"
 "$ARDUINO_CLI" upload -p "$PORT" --fqbn "$FQBN" "$SKETCH_PATH"
 
 printf 'ESP32-S3 WS flash complete.\n'

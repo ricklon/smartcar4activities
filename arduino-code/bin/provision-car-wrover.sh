@@ -84,11 +84,14 @@ cat > "$CONFIG_H" <<EOF
 #define PROV_CAR_NAME  "$(esc "$CAR_NAME")"
 #endif
 EOF
+GIT_HASH="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo "unknown")"
+
 printf 'SSID:     %s\n' "$SSID"
 printf 'Hostname: %s\n' "$HOSTNAME"
 printf 'Car name: %s\n' "$CAR_NAME"
 printf 'Port:     %s\n' "$PORT"
 printf 'FQBN:     %s\n' "$FQBN"
+printf 'Git hash: %s\n' "$GIT_HASH"
 
 printf '\n=== Step 1/2: Flash provisioner (writes NVS) ===\n'
 "$ARDUINO_CLI" compile --fqbn "$FQBN" "$PROVISIONER_SKETCH"
@@ -98,7 +101,9 @@ sleep 3
 
 printf '\n=== Step 2/2: Flash main WS firmware ===\n'
 MAIN_SKETCH="$ROOT_DIR/arduino-code/esp32-camera/ESP32_CameraServer_WS/ESP32_CameraServer_WS.ino"
-"$ARDUINO_CLI" compile --fqbn "$FQBN" "$MAIN_SKETCH"
+"$ARDUINO_CLI" compile --fqbn "$FQBN" \
+  --build-property "build.extra_flags=-DGIT_COMMIT_HASH=\\\"${GIT_HASH}\\\"" \
+  "$MAIN_SKETCH"
 "$ARDUINO_CLI" upload -p "$PORT" --fqbn "$FQBN" "$MAIN_SKETCH"
 
 printf '\n=== Provisioning complete ===\n'
