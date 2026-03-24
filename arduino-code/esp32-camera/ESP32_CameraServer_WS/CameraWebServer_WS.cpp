@@ -393,6 +393,7 @@ bool CameraWebServer_WS::EnsureMdnsStarted(void)
 
   MDNS.addService("http", "tcp", 80);
   MDNS.addService("http", "tcp", 81);
+  MDNS.addService("ws", "tcp", 80);
   mdns_started = true;
   Serial.print("mDNS ready at http://");
   Serial.print(GetMdnsName());

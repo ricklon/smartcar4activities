@@ -1,5 +1,6 @@
 import net from 'node:net';
 import { WebSocketServer } from 'ws';
+import { probesForMode } from '../src/lib/protocol.js';
 
 const WS_PORT = Number(process.env.WS_PORT || 8787);
 
@@ -222,35 +223,6 @@ function updateBridgeModeFromPayload(payload) {
   if (payload.N === 100 || payload.N === 110 || payload.N === 102) {
     bridgeMode = 'manual';
   }
-}
-
-function probesForMode(mode) {
-  // N22 (IR status) forces CMD_Programming_mode on UNO firmware.
-  // Keep it out of auto modes so line/obstacle/follow can continue running.
-  if (mode === 'line' || mode === 'obstacle' || mode === 'follow') {
-    return [
-      { N: 25, H: 'BV' },
-      { N: 21, D1: 1, H: 'UO' },
-      { N: 21, D1: 2, H: 'US' },
-      { N: 23, H: 'GR' }
-    ];
-  }
-  return [
-    { N: 25, H: 'BV' },
-    { N: 21, D1: 1, H: 'UO' },
-    { N: 21, D1: 2, H: 'US' },
-    { N: 22, D1: 0, H: 'IL' },
-    { N: 22, D1: 1, H: 'IM' },
-    { N: 22, D1: 2, H: 'IR' },
-    { N: 23, H: 'GR' },
-    { N: 24, D1: 1, H: 'AX' },
-    { N: 24, D1: 2, H: 'AY' },
-    { N: 24, D1: 3, H: 'AZ' },
-    { N: 24, D1: 4, H: 'GX' },
-    { N: 24, D1: 5, H: 'GY' },
-    { N: 24, D1: 6, H: 'GZ' },
-    { N: 24, D1: 7, H: 'YW' }
-  ];
 }
 
 function broadcast(msg) {
