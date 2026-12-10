@@ -29,6 +29,8 @@ Fallback AP compatibility note:
 
 ## Start Here
 
+The classroom guide (these docs as a website): **https://smartcar.coachablerobots.org**
+
 - For classroom bring-up: `docs/QUICKSTART.md`
 - For protocol/system behavior: `docs/SYSTEM_PROTOCOL.md`
 - For Wi-Fi, camera, and control recovery steps: `docs/ESP32_S3_TROUBLESHOOTING.md`
