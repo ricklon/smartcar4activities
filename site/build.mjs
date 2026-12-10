@@ -6,7 +6,7 @@
 // never silently left off the site. Links and `code` mentions of a listed file
 // become links to its page; links to anything else in the repo go to GitHub.
 
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, cpSync } from "node:fs";
 import { dirname, join, normalize, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
@@ -131,51 +131,51 @@ function render(src) {
 }
 
 const CSS = `
-*,*::before,*::after{box-sizing:border-box}
-:root{--bg:#0f1117;--panel:#1a1f2e;--line:#2d3748;--text:#e2e8f0;--muted:#94a3b8;--accent:#60a5fa;--code:#111827}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
-a{color:var(--accent)}
-.top{display:flex;align-items:center;gap:1rem;padding:.8rem 1.25rem;border-bottom:1px solid var(--line);background:#0b0e14;position:sticky;top:0;z-index:2}
-.top .brand{color:#fff;font-weight:700;text-decoration:none;font-size:1.05rem}
-.top .home{margin-left:auto;color:var(--muted);font-size:.85rem;text-decoration:none}
-.top .home:hover{color:var(--accent)}
-.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1180px;margin:0 auto}
-nav{padding:1.25rem 1rem;border-right:1px solid var(--line);font-size:.9rem;position:sticky;top:3.2rem;align-self:start;max-height:calc(100vh - 3.2rem);overflow:auto}
-nav h4{margin:1.1rem 0 .35rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b}
-nav h4:first-child{margin-top:0}
-nav a{display:block;padding:.22rem .5rem;border-radius:5px;color:var(--text);text-decoration:none}
-nav a:hover{background:var(--panel)}
-nav a[aria-current]{background:#1e3a5f;color:#bfdbfe}
-main{padding:1.5rem 2rem 3rem;min-width:0}
-main h1{font-size:1.9rem;color:#fff;margin:.2rem 0 1rem;line-height:1.25}
-main h2{font-size:1.35rem;color:#fff;margin:2rem 0 .6rem;padding-top:.6rem;border-top:1px solid var(--line)}
-main h3{font-size:1.1rem;color:#fff;margin:1.5rem 0 .4rem}
-main h4{color:#fff;margin:1.2rem 0 .3rem}
+/* Guide layout on the Coachable Robots brand kit (brand/cr.css): colours are --cr-* tokens. */
+html{scroll-padding-top:5.5rem}
+.cr-top .cr-logo small{font-weight:500;color:var(--cr-mute);margin-left:.45rem}
+.cr-top .toc{display:none}
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:0 2rem;max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.wrap>nav{padding:1.5rem 0;font-size:15px;position:sticky;top:5.2rem;align-self:start;max-height:calc(100vh - 5.2rem);overflow:auto}
+.wrap>nav h4{margin:1.2rem 0 .4rem;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--cr-mute)}
+.wrap>nav h4:first-child{margin-top:0}
+.wrap>nav a{display:block;padding:.3rem .6rem;border-radius:10px;border:2px solid transparent;color:var(--cr-ink);text-decoration:none;font-weight:500}
+.wrap>nav a:hover{background:var(--cr-panel);border-color:var(--cr-line)}
+.wrap>nav a[aria-current]{background:var(--cr-red);color:var(--cr-red-ink);border-color:var(--cr-line);font-weight:700}
+main{padding:1.75rem 0 3rem;min-width:0}
+main>h1{margin:.2rem 0 1rem;font-size:clamp(30px,4vw,44px)}
+main h2{font-size:clamp(22px,2.6vw,28px);margin:2.2rem 0 .7rem;padding-top:.9rem;border-top:3px solid var(--cr-line)}
+main h3{font-size:19px;margin:1.6rem 0 .45rem}
+main h4{margin:1.2rem 0 .3rem;font-size:16px}
 main p,main li{max-width:48rem}
-code{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:.05rem .3rem;font-size:.88em}
-pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:.85rem 1rem;overflow:auto}
-pre code{background:none;border:0;padding:0}
-table{border-collapse:collapse;margin:1rem 0;display:block;overflow:auto;font-size:.92rem}
-th,td{border:1px solid var(--line);padding:.4rem .65rem;text-align:left;vertical-align:top}
-th{background:var(--panel)}
-blockquote{margin:1rem 0;padding:.5rem 1rem;border-left:3px solid var(--accent);background:var(--panel);border-radius:0 6px 6px 0}
-.meta{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;display:flex;gap:1.5rem;flex-wrap:wrap}
-.hero p{color:var(--muted);font-size:1.05rem;max-width:42rem}
-.note{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;margin:1.25rem 0;max-width:48rem}
-.cards{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin:.6rem 0 1.6rem}
-.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1rem 1.1rem;color:inherit;text-decoration:none}
-.card:hover{border-color:var(--accent)}
-.card strong{display:block;color:#fff;margin-bottom:.25rem}
-.card span{color:var(--muted);font-size:.9rem}
-.group{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin:1.6rem 0 0;border:0;padding:0}
-.top .toc{display:none;color:var(--muted);font-size:.85rem;text-decoration:none}
-@media (max-width:820px){.wrap{grid-template-columns:1fr}main{order:1;padding:1.25rem 1rem 2.5rem}nav{order:2;position:static;max-height:none;border-right:0;border-top:1px solid var(--line)}.top .toc{display:inline;white-space:nowrap}.top .home{display:none}.top .brand{margin-right:auto}}
-@media print{
-  :root{--bg:#fff;--panel:#f3f4f6;--line:#d1d5db;--text:#111;--muted:#444;--accent:#1d4ed8;--code:#f3f4f6}
-  .top,nav,.meta{display:none}.wrap{display:block}main{padding:0}
-  main h1,main h2,main h3,main h4,.card strong{color:#000}
-  h2,h3{break-after:avoid}pre,table,blockquote{break-inside:avoid}
-}`;
+main p,main ul,main ol{margin-block:.6rem}
+:not(pre)>code{color:inherit}
+pre{background:var(--cr-console-bg);color:var(--cr-console-ink);border:3px solid var(--cr-line);border-radius:var(--cr-radius-sm);padding:.85rem 1rem;overflow:auto;font-size:13px;line-height:1.6}
+pre code{background:none;border:0;padding:0;font-size:inherit}
+table{border-collapse:collapse;margin:1rem 0;display:block;overflow:auto;font-size:14px;border:3px solid var(--cr-line);border-radius:var(--cr-radius-sm);max-width:max-content}
+th,td{border-bottom:2px solid color-mix(in srgb,var(--cr-line) 25%,transparent);padding:.45rem .7rem;text-align:left;vertical-align:top}
+th{background:var(--cr-deep);font-weight:600}
+tbody tr:last-child td{border-bottom:0}
+td{background:var(--cr-panel)}
+blockquote{margin:1rem 0;padding:.7rem 1rem;border:3px solid var(--cr-line);border-left:12px solid var(--cr-key);background:var(--cr-panel);border-radius:var(--cr-radius-sm);max-width:48rem}
+blockquote p{margin:.2rem 0}
+hr{border:0;border-top:3px solid var(--cr-line);margin:2rem 0}
+.meta{margin-top:3rem;padding-top:1rem;border-top:3px solid var(--cr-line);color:var(--cr-mute);font-size:14px;display:flex;gap:1.5rem;flex-wrap:wrap}
+.hero{margin-bottom:1.25rem}
+.hero p{color:var(--cr-mute);font-size:17px;max-width:62ch}
+.note{background:var(--cr-panel);border:3px solid var(--cr-line);border-left:12px solid var(--cr-key);border-radius:var(--cr-radius);padding:.9rem 1.1rem;margin:1.25rem 0;max-width:48rem}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin:.7rem 0 1.8rem}
+.card{display:block;background:var(--cr-panel);border:var(--cr-edge);border-radius:var(--cr-radius);padding:1rem 1.15rem;color:inherit;text-decoration:none;box-shadow:0 10px 30px var(--cr-shadow)}
+.card:hover{background:var(--cr-soft)}
+.card strong{display:block;font-size:17px;margin-bottom:.25rem}
+.card span{color:var(--cr-mute);font-size:15px}
+.card:hover span{color:var(--cr-ink)}
+main h2.group{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--cr-mute);margin:1.8rem 0 0;border:0;padding:0}
+.cr-foot{margin-top:1rem}
+.cr-foot .cr-row{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;justify-content:space-between;padding:1.1rem max(4vw,16px);font-size:14px;color:var(--cr-mute);background:var(--cr-deep)}
+.cr-foot nav{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;font-weight:600}
+@media (max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}main{order:1;padding-top:1.25rem}.wrap>nav{order:2;position:static;max-height:none;border-top:3px solid var(--cr-line)}.cr-top .toc{display:inline;white-space:nowrap}.cr-top .home{display:none}.cr-top .cr-logo small{display:none}}
+@media print{.wrap>nav,.meta,.cr-foot{display:none}.wrap{display:block;padding:0}main{padding:0}pre{background:#f3eee4;color:#1f1812}h2,h3{break-after:avoid}pre,table,blockquote{break-inside:avoid}}`;
 
 function nav(current) {
   return PAGES.map(
@@ -195,19 +195,25 @@ function shell({ title, current, body, description }) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/brand/cr.css">
+<script src="/brand/theme.js" defer></script>
 <style>${CSS}</style>
 </head>
 <body>
-<header class="top"><a class="brand" href="/">SmartCar4Activities</a>
-<a class="toc" href="#guide">Contents ↓</a>
-<a class="home" href="${HOME}">Coachable Robots ↗</a></header>
+<header class="cr-top"><div class="cr-wrap">
+<a class="cr-logo" href="/"><i aria-hidden="true"></i><span>SmartCar4Activities<small>Coachable Robots</small></span></a>
+<nav aria-label="Site"><a class="toc" href="#guide">Contents</a><a class="home" href="${HOME}">Coachable Robots</a><a href="${REPO}">GitHub</a></nav>
+<button class="cr-mode" id="cr-mode" type="button">Night</button>
+</div><div class="cr-stripe"></div></header>
 <div class="wrap">
 <nav id="guide" aria-label="Guide">${nav(current)}</nav>
 <main>
 ${body}
 </main>
 </div>
+<footer class="cr-foot"><div class="cr-stripe"></div><div class="cr-row"><span>SmartCar4Activities is part of <a href="${HOME}">Coachable Robots</a>.</span>
+<nav aria-label="Elsewhere"><a href="https://coglet.coachablerobots.org/">Coglet</a><a href="https://admin.coachablerobots.org/">Hub dashboard</a><a href="${REPO}">GitHub</a></nav></div></footer>
 </body>
 </html>
 `;
@@ -220,6 +226,8 @@ function write(rel, html) {
 }
 
 rmSync(OUT, { recursive: true, force: true });
+// The Coachable Robots brand kit (a copy of coachablerobots.org/brand; update it there first).
+cpSync(join(ROOT, "site", "brand"), join(OUT, "brand"), { recursive: true });
 
 for (const page of ALL) {
   const { html } = render(page.src);
