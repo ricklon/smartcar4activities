@@ -17,24 +17,79 @@
   --input-bg: 15 23 42;
   --input-border: 51 65 85;
   --input-ink: 226 232 240;
+  --box: rgb(15 23 42);
+  --box2: rgb(2 6 23);
+  --boxline: rgb(51 65 85);
+  --mute: #94a3b8;
+  --faint: #64748b;
+  --soft: #cbd5e1;
+  --strong: #f1f5f9;
 }
 
-[data-theme='bigtrak'] {
+/* Big Trak: the Coachable Robots brand kit (src/brand/cr.css). Night by default;
+   data-theme="light" gives day. Triplets match the kit's --cr-* values. */
+[data-ui='bigtrak'] {
   --app-from: 94 74 58;
   --app-mid: 73 57 44;
   --app-to: 34 27 21;
   --panel-bg: 88 69 54;
   --panel-soft: 120 94 73;
   --panel-border: 28 21 16;
-  --accent: 0 144 28;
-  --ok: 0 144 28;
-  --warn: 239 234 20;
-  --bad: 255 103 0;
+  --accent: 63 211 95;
+  --ok: 63 211 95;
+  --warn: 242 177 31;
+  --bad: 210 53 43;
   --ink: 248 245 240;
-  --input-bg: 70 55 44;
+  --input-bg: 46 36 28;
   --input-border: 28 21 16;
   --input-ink: 248 245 240;
+  --box: var(--cr-deep);
+  --box2: var(--cr-panel);
+  --boxline: var(--cr-line);
+  --mute: var(--cr-mute);
+  --faint: var(--cr-mute);
+  --soft: var(--cr-ink);
+  --strong: var(--cr-ink);
 }
+
+[data-ui='bigtrak'][data-theme='light'] {
+  --app-from: 246 242 234;
+  --app-mid: 239 233 221;
+  --app-to: 226 217 199;
+  --panel-bg: 250 247 240;
+  --panel-soft: 235 227 212;
+  --accent: 21 128 61;
+  --ok: 21 128 61;
+  --ink: 31 24 18;
+  --input-bg: 255 253 248;
+  --input-ink: 31 24 18;
+}
+
+[data-ui='bigtrak'] body {
+  font-family: var(--cr-sans);
+}
+
+[data-ui='bigtrak'] .panel {
+  box-shadow: 0 10px 30px var(--cr-shadow);
+}
+
+/* Inset boxes get the kit's black edge */
+[data-ui='bigtrak'] .border-boxline:not(.rounded-full) {
+  border-width: 2px;
+  border-radius: 12px;
+}
+
+/* Mode log entries: plain text on a panel, the mode marked by a key-coloured edge */
+[data-ui='bigtrak'] .mode-tag {
+  background: var(--cr-panel) !important;
+  color: var(--cr-ink) !important;
+  border: 2px solid var(--cr-line);
+  border-left: 8px solid var(--cr-blue);
+}
+[data-ui='bigtrak'] .mode-tag.bg-emerald-500\/20 { border-left-color: var(--cr-go); }
+[data-ui='bigtrak'] .mode-tag.bg-amber-500\/20 { border-left-color: var(--cr-key); }
+[data-ui='bigtrak'] .mode-tag.bg-fuchsia-500\/20 { border-left-color: var(--cr-red); }
+
 
 html,
 body,
@@ -45,6 +100,7 @@ body,
 body {
   font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
   color: rgb(var(--ink));
+  background: rgb(var(--app-to));
 }
 
 .panel {
@@ -109,15 +165,15 @@ body {
   color: rgb(var(--ink));
 }
 
-[data-theme='bigtrak'] .panel {
+[data-ui='bigtrak'] .panel {
   border-width: 3px;
   border-radius: 16px;
 }
 
-[data-theme='bigtrak'] .bt-action,
-[data-theme='bigtrak'] .bt-dpad,
-[data-theme='bigtrak'] .bt-mode,
-[data-theme='bigtrak'] .bt-kp {
+[data-ui='bigtrak'] .bt-action,
+[data-ui='bigtrak'] .bt-dpad,
+[data-ui='bigtrak'] .bt-mode,
+[data-ui='bigtrak'] .bt-kp {
   border: 3px solid #111;
   border-radius: 16px;
   box-shadow: inset 0 0 0 3px #f2f2f2, 0 2px 0 #111;
@@ -125,53 +181,53 @@ body {
   letter-spacing: 0.02em;
 }
 
-[data-theme='bigtrak'] .bt-action {
+[data-ui='bigtrak'] .bt-action {
   background: #1877a1;
   color: #f6f6f6;
 }
 
-[data-theme='bigtrak'] .bt-action.bt-action-go {
+[data-ui='bigtrak'] .bt-action.bt-action-go {
   background: #008219;
   color: #f6f6f6;
 }
 
-[data-theme='bigtrak'] .bt-action.bt-action-warn {
+[data-ui='bigtrak'] .bt-action.bt-action-warn {
   background: #d2352b;
   color: #fff7ef;
 }
 
-[data-theme='bigtrak'] .bt-action.bt-action-kp {
+[data-ui='bigtrak'] .bt-action.bt-action-kp {
   background: #eceb10;
   color: #2a1d11;
 }
 
-[data-theme='bigtrak'] .bt-dpad {
+[data-ui='bigtrak'] .bt-dpad {
   background: #008219;
   color: #f6f6f6;
   min-width: 44px;
 }
 
-[data-theme='bigtrak'] .bt-dpad.bt-stop {
+[data-ui='bigtrak'] .bt-dpad.bt-stop {
   background: #d2352b;
   color: #fff7ef;
 }
 
-[data-theme='bigtrak'] .bt-mode {
+[data-ui='bigtrak'] .bt-mode {
   background: #eceb10;
   color: #2a1d11;
 }
 
-[data-theme='bigtrak'] .bt-mode.bt-mode-active {
+[data-ui='bigtrak'] .bt-mode.bt-mode-active {
   background: #d2352b;
   color: #fff7ef;
 }
 
-[data-theme='bigtrak'] .bt-kp {
+[data-ui='bigtrak'] .bt-kp {
   background: #eceb10;
   color: #2a1d11;
 }
 
-[data-theme='bigtrak'] .bt-input {
+[data-ui='bigtrak'] .bt-input {
   border: 3px solid #111;
   border-radius: 16px;
   box-shadow: inset 0 0 0 3px #f2f2f2;
@@ -180,23 +236,23 @@ body {
   font-weight: 700;
 }
 
-[data-theme='bigtrak'] .bt-chip {
+[data-ui='bigtrak'] .bt-chip {
   border: 3px solid #111;
   border-radius: 14px;
   box-shadow: inset 0 0 0 2px #f2f2f2;
 }
 
-[data-theme='bigtrak'] .bt-chip.bt-chip-on {
+[data-ui='bigtrak'] .bt-chip.bt-chip-on {
   background: #008219 !important;
   color: #f7f7f7 !important;
 }
 
-[data-theme='bigtrak'] .bt-chip.bt-chip-off {
+[data-ui='bigtrak'] .bt-chip.bt-chip-off {
   background: #1877a1 !important;
   color: #f7f7f7 !important;
 }
 
-[data-theme='bigtrak'] .bt-chip-record {
+[data-ui='bigtrak'] .bt-chip-record {
   border: 3px solid #111;
   border-radius: 14px;
   box-shadow: inset 0 0 0 2px #f2f2f2;
@@ -204,7 +260,7 @@ body {
   color: #fff7ef !important;
 }
 
-[data-theme='bigtrak'] .bt-badge.bt-pass {
+[data-ui='bigtrak'] .bt-badge.bt-pass {
   border: 3px solid #111;
   border-radius: 14px;
   box-shadow: inset 0 0 0 2px #f2f2f2;
@@ -212,7 +268,7 @@ body {
   color: #f7f7f7 !important;
 }
 
-[data-theme='bigtrak'] .bt-badge.bt-progress {
+[data-ui='bigtrak'] .bt-badge.bt-progress {
   border: 3px solid #111;
   border-radius: 14px;
   box-shadow: inset 0 0 0 2px #f2f2f2;

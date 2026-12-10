@@ -21,7 +21,12 @@ const MODE_CODE = {
 };
 
 export default function App() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('car-ui-theme') || 'bigtrak');
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('car-ui-theme');
+    if (saved === 'bigtrak') return 'bigtrak-night'; // the Big Trak theme before day/night
+    if (saved === 'bigtrak-day' || saved === 'bigtrak-night' || saved === 'default') return saved;
+    return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'bigtrak-day' : 'bigtrak-night';
+  });
   const [bridgeHost, setBridgeHost] = useState(() => localStorage.getItem('car-ui-bridge-host') || 'localhost:8787');
   const [carHost, setCarHost] = useState(() => localStorage.getItem('car-ui-car-host') || '192.168.4.1');
   const [tcpPort, setTcpPort] = useState(() => {
@@ -78,7 +83,9 @@ export default function App() {
   const cameraUrl = useMemo(() => `http://${carHost}:81/stream`, [carHost]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme === 'bigtrak' ? 'bigtrak' : 'default');
+    // data-ui picks the look; data-theme is the brand kit's day/night switch.
+    document.documentElement.setAttribute('data-ui', theme.startsWith('bigtrak') ? 'bigtrak' : 'default');
+    document.documentElement.setAttribute('data-theme', theme === 'bigtrak-day' ? 'light' : 'dark');
     localStorage.setItem('car-ui-theme', theme);
   }, [theme]);
 
@@ -355,8 +362,9 @@ export default function App() {
                 value={theme}
                 onChange={(e) => setTheme(e.target.value)}
               >
-                <option value="default">Current Theme</option>
-                <option value="bigtrak">Big Trak Theme</option>
+                <option value="bigtrak-day">Big Trak (day)</option>
+                <option value="bigtrak-night">Big Trak (night)</option>
+                <option value="default">Classic dark</option>
               </select>
             </label>
             <label className="text-sm">
@@ -412,11 +420,11 @@ export default function App() {
             </button>
             <Status label="Bridge" ok={bridgeConnected} />
             <Status label="Car TCP" ok={carConnected} />
-            <span className={`bt-chip-record ${isRecording ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-300'}`}>
+            <span className={`bt-chip-record ${isRecording ? 'bg-amber-500/20 text-amber-300' : 'bg-box text-soft'}`}>
               Recording: {isRecording ? 'ON' : 'OFF'} ({recordCount} rows)
             </span>
           </div>
-          <div className="mt-4 overflow-hidden rounded-xl border border-slate-700 bg-black">
+          <div className="mt-4 overflow-hidden rounded-xl border border-boxline bg-black">
             <img
               ref={streamImgRef}
               src={cameraUrl}
@@ -464,7 +472,7 @@ export default function App() {
                 )
               )}
             </div>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-mute">
               Keyboard: arrows + space for stop. Manual controls are disabled while an auto mode is ON.
             </p>
           </div>
@@ -486,8 +494,8 @@ function Status({ label, ok }) {
 
 function Sensor({ label, value }) {
   return (
-    <div className="rounded border border-slate-700 bg-slate-900 p-2">
-      <div className="text-slate-400">{label}</div>
+    <div className="rounded border border-boxline bg-box p-2">
+      <div className="text-mute">{label}</div>
       <div className="font-semibold">{value}</div>
     </div>
   );
@@ -495,16 +503,16 @@ function Sensor({ label, value }) {
 
 function SensorGroup({ title, subtitle, rows }) {
   return (
-    <div className="rounded border border-slate-700 bg-slate-900 p-3">
+    <div className="rounded border border-boxline bg-box p-3">
       <div className="mb-2">
         <div className="text-sm font-semibold">{title}</div>
-        <div className="text-xs text-slate-400">{subtitle}</div>
+        <div className="text-xs text-mute">{subtitle}</div>
       </div>
       <div className="grid gap-1 text-sm">
         {rows.map((r) => (
-          <div key={r.label} className="flex items-center justify-between gap-2 rounded bg-slate-950 px-2 py-1">
-            <span className="text-slate-400">{r.label}</span>
-            <span className={r.muted ? 'text-slate-500' : 'font-semibold'}>{r.value}</span>
+          <div key={r.label} className="flex items-center justify-between gap-2 rounded bg-box2 px-2 py-1">
+            <span className="text-mute">{r.label}</span>
+            <span className={r.muted ? 'text-faint' : 'font-semibold'}>{r.value}</span>
           </div>
         ))}
       </div>
@@ -583,13 +591,13 @@ function CarModesPanel({
           Turn OFF Selected
         </button>
       </div>
-      <p className="mt-2 text-xs text-slate-400">
-        Selected mode: <span className="font-semibold text-slate-200">{modeLabel(selectedMode)}</span>
+      <p className="mt-2 text-xs text-mute">
+        Selected mode: <span className="font-semibold text-soft">{modeLabel(selectedMode)}</span>
       </p>
-      <p className="mt-2 text-xs text-slate-400">
-        Active mode: <span className="font-semibold text-slate-200">{modeLabel(activeMode)}</span>
+      <p className="mt-2 text-xs text-mute">
+        Active mode: <span className="font-semibold text-soft">{modeLabel(activeMode)}</span>
       </p>
-      <div className="mt-2 rounded border border-slate-700 bg-slate-900 p-2 text-xs text-slate-300">
+      <div className="mt-2 rounded border border-boxline bg-box p-2 text-xs text-soft">
         {activeMode === 'manual' && 'Manual FPV control is active.'}
         {activeMode === 'line' && 'Line follow is active. IR sensors drive steering until mode is turned off.'}
         {activeMode === 'obstacle' &&
@@ -597,8 +605,8 @@ function CarModesPanel({
         {activeMode === 'follow' && 'Follow mode is active. Car attempts to maintain distance to target.'}
       </div>
 
-      <div className="mt-3 rounded border border-slate-700 bg-slate-900 p-3">
-        <div className="mb-2 text-sm font-semibold text-slate-100">Mode Lab: {modeLabel(selectedMode)}</div>
+      <div className="mt-3 rounded border border-boxline bg-box p-3">
+        <div className="mb-2 text-sm font-semibold text-strong">Mode Lab: {modeLabel(selectedMode)}</div>
         {selectedMode === 'manual' && (
           <div className="grid gap-2">
             <div className="grid gap-2 text-sm sm:grid-cols-2">
@@ -607,7 +615,7 @@ function CarModesPanel({
               <ModeMetric label="Parse Misses" value={fmt(telemetry.linkParseMisses)} />
               <ModeMetric label="Distance (cm)" value={fmt(telemetry.ultrasonicCm, 'cm')} />
             </div>
-            <div className="text-xs font-semibold text-slate-200">Live tunable (works now)</div>
+            <div className="text-xs font-semibold text-soft">Live tunable (works now)</div>
             <div className="grid gap-2 text-sm sm:grid-cols-2">
               <label>
                 Command Interval (ms)
@@ -669,7 +677,7 @@ function CarModesPanel({
               <ModeMetric label="Mid In Range" value={boolTxt(lineMidHit)} />
               <ModeMetric label="Right In Range" value={boolTxt(lineRightHit)} />
             </div>
-            <div className="text-xs font-semibold text-slate-200">Teaching thresholds (analysis only)</div>
+            <div className="text-xs font-semibold text-soft">Teaching thresholds (analysis only)</div>
             <div className="grid gap-2 text-sm sm:grid-cols-2">
               <label>
                 IR Low Threshold
@@ -694,10 +702,10 @@ function CarModesPanel({
                 />
               </label>
             </div>
-            <div className="rounded border border-slate-700 bg-slate-950 p-2 text-xs text-slate-400">
+            <div className="rounded border border-boxline bg-box2 p-2 text-xs text-mute">
               Firmware today uses internal thresholds (`TrackingDetection_S/E`) and this web UI cannot change them yet.
             </div>
-            <div className="rounded border border-slate-700 bg-slate-950 p-2 text-xs text-slate-400">
+            <div className="rounded border border-boxline bg-box2 p-2 text-xs text-mute">
               IR telemetry updates live in manual mode. During auto modes, the bridge skips `N22` polling to avoid mode disruption, so shown IR values may be stale.
             </div>
           </div>
@@ -711,7 +719,7 @@ function CarModesPanel({
               <ModeMetric label="Teaching Trigger" value={boolTxt(obstacleTeachHit)} />
               <ModeMetric label="On Ground" value={boolTxt(telemetry.onGround)} />
             </div>
-            <div className="text-xs font-semibold text-slate-200">Teaching threshold (analysis only)</div>
+            <div className="text-xs font-semibold text-soft">Teaching threshold (analysis only)</div>
             <label className="text-sm">
               Obstacle Trigger Threshold (cm)
               <input
@@ -723,7 +731,7 @@ function CarModesPanel({
                 onChange={(e) => updateModeLab('obstacleTeachCm', e.target.value, 5, 60, 20)}
               />
             </label>
-            <div className="rounded border border-slate-700 bg-slate-950 p-2 text-xs text-slate-400">
+            <div className="rounded border border-boxline bg-box2 p-2 text-xs text-mute">
               Firmware trigger is fixed at 20 cm (`ObstacleDetection`) in current UNO code.
             </div>
           </div>
@@ -736,7 +744,7 @@ function CarModesPanel({
               <ModeMetric label="Teaching Target Lock" value={boolTxt(followTeachLock)} />
               <ModeMetric label="On Ground" value={boolTxt(telemetry.onGround)} />
             </div>
-            <div className="text-xs font-semibold text-slate-200">Teaching lock threshold (analysis only)</div>
+            <div className="text-xs font-semibold text-soft">Teaching lock threshold (analysis only)</div>
             <label className="text-sm">
               Target Lock Threshold (cm)
               <input
@@ -748,15 +756,15 @@ function CarModesPanel({
                 onChange={(e) => updateModeLab('followTeachCm', e.target.value, 5, 60, 20)}
               />
             </label>
-            <div className="rounded border border-slate-700 bg-slate-950 p-2 text-xs text-slate-400">
+            <div className="rounded border border-boxline bg-box2 p-2 text-xs text-mute">
               Firmware follow behavior currently checks distance against 20 cm and uses servo scan waypoints.
             </div>
           </div>
         )}
       </div>
 
-      <div className="mt-3 rounded border border-slate-700 bg-slate-900 p-3">
-        <div className="mb-2 text-sm font-semibold text-slate-100">Challenge Card</div>
+      <div className="mt-3 rounded border border-boxline bg-box p-3">
+        <div className="mb-2 text-sm font-semibold text-strong">Challenge Card</div>
         {selectedMode === 'manual' && (
           <ChallengeCard
             title="Precision Dock"
@@ -813,15 +821,15 @@ function CarModesPanel({
         )}
       </div>
 
-      <div className="mt-2 rounded border border-slate-700 bg-slate-900 p-2 text-xs">
+      <div className="mt-2 rounded border border-boxline bg-box p-2 text-xs">
         <div className="mb-2 flex items-center justify-between">
-          <span className="font-semibold text-slate-200">Mode Transition Log</span>
-          <button className="rounded border border-slate-600 px-2 py-1 text-slate-300" onClick={onClearLog}>
+          <span className="font-semibold text-soft">Mode Transition Log</span>
+          <button className="rounded border border-boxline px-2 py-1 text-soft" onClick={onClearLog}>
             Clear
           </button>
         </div>
         {!modeLog.length ? (
-          <div className="text-slate-500">No transitions yet.</div>
+          <div className="text-faint">No transitions yet.</div>
         ) : (
           <div className="grid gap-1">
             {modeLog.map((e, idx) => (
@@ -839,24 +847,24 @@ function CarModesPanel({
 
 function ModeMetric({ label, value }) {
   return (
-    <div className="rounded border border-slate-700 bg-slate-950 px-2 py-1">
-      <div className="text-slate-400">{label}</div>
-      <div className="font-semibold text-slate-100">{value}</div>
+    <div className="rounded border border-boxline bg-box2 px-2 py-1">
+      <div className="text-mute">{label}</div>
+      <div className="font-semibold text-strong">{value}</div>
     </div>
   );
 }
 
 function ChallengeCard({ title, objective, setup, metricLabel, metricValue, recordHint, explainPrompt, pass, passText }) {
   return (
-    <div className="rounded border border-slate-700 bg-slate-950 p-3 text-xs">
-      <div className="text-sm font-semibold text-slate-100">{title}</div>
-      <div className="mt-1 text-slate-300">Objective: {objective}</div>
-      {setup ? <div className="mt-1 text-slate-300">Setup: {setup}</div> : null}
-      <div className="mt-1 text-slate-300">
-        Metric: {metricLabel} = <span className="font-semibold text-slate-100">{metricValue}</span>
+    <div className="rounded border border-boxline bg-box2 p-3 text-xs">
+      <div className="text-sm font-semibold text-strong">{title}</div>
+      <div className="mt-1 text-soft">Objective: {objective}</div>
+      {setup ? <div className="mt-1 text-soft">Setup: {setup}</div> : null}
+      <div className="mt-1 text-soft">
+        Metric: {metricLabel} = <span className="font-semibold text-strong">{metricValue}</span>
       </div>
-      {recordHint ? <div className="mt-1 text-slate-300">Record: {recordHint}</div> : null}
-      {explainPrompt ? <div className="mt-1 text-slate-300">Explain: {explainPrompt}</div> : null}
+      {recordHint ? <div className="mt-1 text-soft">Record: {recordHint}</div> : null}
+      {explainPrompt ? <div className="mt-1 text-soft">Explain: {explainPrompt}</div> : null}
       <div
         className={`bt-badge mt-2 ${
           pass ? 'bt-pass bg-ok/20 text-ok' : 'bt-progress bg-bad/20 text-bad'
@@ -864,7 +872,7 @@ function ChallengeCard({ title, objective, setup, metricLabel, metricValue, reco
       >
         {pass ? 'PASS' : 'IN PROGRESS'}
       </div>
-      <div className="mt-2 text-slate-400">{passText}</div>
+      <div className="mt-2 text-mute">{passText}</div>
     </div>
   );
 }
@@ -875,8 +883,8 @@ function SensorExplorer({ telemetry, lastFrame, activeMode }) {
   return (
     <div className="panel">
       <h2 className="mb-2 text-lg font-semibold">Sensor Explorer</h2>
-      <p className="mb-2 text-xs text-slate-400">
-        Mode context: <span className="font-semibold text-slate-200">{modeLabel(activeMode)}</span>
+      <p className="mb-2 text-xs text-mute">
+        Mode context: <span className="font-semibold text-soft">{modeLabel(activeMode)}</span>
       </p>
       <div className="grid gap-2">
         <SensorGroup
@@ -940,7 +948,7 @@ function SensorExplorer({ telemetry, lastFrame, activeMode }) {
           ]}
         />
       </div>
-      <p className="mt-2 text-xs text-slate-400">
+      <p className="mt-2 text-xs text-mute">
         {telemetry.updatedAt ? `Updated ${new Date(telemetry.updatedAt).toLocaleTimeString()}` : 'No telemetry yet'}
       </p>
     </div>
@@ -955,10 +963,10 @@ function modeLabel(mode) {
 }
 
 function modeLogClass(mode) {
-  if (mode === 'line') return 'bg-emerald-500/20 text-emerald-100';
-  if (mode === 'obstacle') return 'bg-amber-500/20 text-amber-100';
-  if (mode === 'follow') return 'bg-fuchsia-500/20 text-fuchsia-100';
-  return 'bg-cyan-500/20 text-cyan-100';
+  if (mode === 'line') return 'mode-tag bg-emerald-500/20 text-emerald-100';
+  if (mode === 'obstacle') return 'mode-tag bg-amber-500/20 text-amber-100';
+  if (mode === 'follow') return 'mode-tag bg-fuchsia-500/20 text-fuchsia-100';
+  return 'mode-tag bg-cyan-500/20 text-cyan-100';
 }
 
 function fmt(v, suffix = '') {
