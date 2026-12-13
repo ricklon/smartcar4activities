@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "bridge": "node server/bridge.mjs",
+    "fleet": "node server/fleet.mjs",
     "classroom": "node server/classroom-launcher.mjs",
     "car": "node server/classroom-launcher.mjs",
     "start-car": "node server/classroom-launcher.mjs"

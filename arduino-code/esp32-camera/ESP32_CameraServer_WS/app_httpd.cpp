@@ -110,6 +110,7 @@ static esp_err_t wifi_page_handler(httpd_req_t *req)
   html += "<input name='ssid' placeholder='Wi-Fi SSID' maxlength='32' required>";
   html += "<input name='password' placeholder='Wi-Fi Password' maxlength='63' type='password'>";
   html += "<input name='hostname' placeholder='Optional hostname, e.g. hiro1' maxlength='63' pattern='[a-z0-9-]+' value='" + saved_hostname + "'>";
+  html += "<input name='dashboard_url' placeholder='Fleet dashboard URL, e.g. http://192.168.1.10:8788' maxlength='120' value='" + CameraWebServerWS.GetDashboardUrl() + "'>";
   html += "<button type='submit'>Save And Reboot</button></form>";
   html += "<p>This stores credentials in NVS, reboots, tries STA first, and falls back to AP if join fails.</p>";
   html += "<p>Hostnames are optional and should be unique within your classroom, for example <code>hiro1</code>.</p></div>";
@@ -144,13 +145,13 @@ static esp_err_t wifi_status_handler(httpd_req_t *req)
 static esp_err_t wifi_config_handler(httpd_req_t *req)
 {
   int total = req->content_len;
-  if (total <= 0 || total > 256)
+  if (total <= 0 || total > 512)
   {
     httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid request body");
     return ESP_FAIL;
   }
 
-  char body[257];
+  char body[513];
   int received = httpd_req_recv(req, body, total);
   if (received <= 0)
   {
@@ -163,6 +164,7 @@ static esp_err_t wifi_config_handler(httpd_req_t *req)
   String station_ssid = form_value(form, "ssid");
   String station_password = form_value(form, "password");
   String station_hostname = form_value(form, "hostname");
+  String dashboard_url = form_value(form, "dashboard_url");
 
   if (station_ssid.length() == 0)
   {

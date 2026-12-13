@@ -8,6 +8,7 @@
 #include "camera_pins.h"
 #include "esp_system.h"
 #include <ctype.h>
+#include <HTTPClient.h>
 
 void startCameraServer();
 
@@ -19,8 +20,10 @@ const char *kWifiPasswordKey = "password";
 const char *kWifiHostnameKey = "hostname";
 const char *kCarPrefsNamespace = "car";
 const char *kCarNameKey = "name";
+const char *kDashboardUrlKey = "dashboard_url";
 const uint32_t kInitialStaConnectTimeoutMs = 15000;
 const uint32_t kFallbackRetryWindowMs = 20000;
+const uint32_t kDashboardRegIntervalMs = 15000;
 }
 
 void CameraWebServer_WS::CameraWebServer_WS_Init(void)
@@ -116,6 +119,11 @@ void CameraWebServer_WS::CameraWebServer_WS_Loop(void)
   {
     EnsureMdnsStarted();
     sta_retry_started_at = 0;
+    if (millis() - dashboard_last_reg_ms > kDashboardRegIntervalMs)
+    {
+      RegisterWithDashboard();
+      dashboard_last_reg_ms = millis();
+    }
     return;
   }
 
@@ -270,6 +278,71 @@ String CameraWebServer_WS::GetCarName(void)
   String name = prefs.getString(kCarNameKey, "");
   prefs.end();
   return name;
+}
+
+String CameraWebServer_WS::GetDashboardUrl(void)
+{
+  Preferences prefs;
+  if (!prefs.begin(kCarPrefsNamespace, true))
+  {
+    return "";
+  }
+  String url = prefs.getString(kDashboardUrlKey, "");
+  prefs.end();
+  return url;
+}
+
+bool CameraWebServer_WS::SaveDashboardUrl(const String &url)
+{
+  Preferences prefs;
+  if (!prefs.begin(kCarPrefsNamespace, false))
+  {
+    return false;
+  }
+  bool ok = prefs.putString(kDashboardUrlKey, url) > 0;
+  prefs.end();
+  return ok;
+}
+
+void CameraWebServer_WS::RegisterWithDashboard(void)
+{
+  String url = GetDashboardUrl();
+  if (url.isEmpty())
+  {
+    return;
+  }
+
+  extern const char *kProjectFirmwareVersion;
+
+  String endpoint = url;
+  if (!endpoint.endsWith("/"))
+  {
+    endpoint += "/";
+  }
+  endpoint += "register";
+
+  String car_name = GetCarName();
+  String car_id = car_name.length() ? car_name : GetActiveAccessPointSSID();
+
+  String payload = "{";
+  payload += "\"id\":\"" + car_id + "\",";
+  payload += "\"ip\":\"" + GetStationIP() + "\",";
+  payload += "\"version\":\"" + String(kProjectFirmwareVersion) + "\"";
+  payload += "}";
+
+  HTTPClient http;
+  http.begin(endpoint);
+  http.addHeader("Content-Type", "application/json");
+  int code = http.POST(payload);
+  if (code > 0)
+  {
+    Serial.printf("[fleet] registered with dashboard %s -> %d\r\n", endpoint.c_str(), code);
+  }
+  else
+  {
+    Serial.printf("[fleet] registration failed: %s\r\n", HTTPClient::errorToString(code).c_str());
+  }
+  http.end();
 }
 
 bool CameraWebServer_WS::IsValidHostnameLabel(const String &hostname)

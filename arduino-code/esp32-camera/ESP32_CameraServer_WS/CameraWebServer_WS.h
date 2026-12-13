@@ -24,6 +24,8 @@ public:
   String GetModeLabel(void);
   bool IsValidHostnameLabel(const String &hostname);
   String GetCarName(void);
+  bool SaveDashboardUrl(const String &url);
+  String GetDashboardUrl(void);
   String wifi_name;
 
 private:
@@ -36,12 +38,15 @@ private:
   String BuildDefaultAccessPointSSID(void);
   void LoadStationCredentials(String *ssid, String *password, String *hostname);
 
+  void RegisterWithDashboard(void);
+
   char *ssid = (char *)"ELEGOO-";
   char *password = (char *)"";
   String access_point_ssid;
   unsigned long sta_retry_started_at = 0;
   bool mdns_started = false;
   String mdns_hostname;
+  unsigned long dashboard_last_reg_ms = 0;
 };
 
 extern CameraWebServer_WS CameraWebServerWS;
