@@ -54,7 +54,7 @@ export default function Joystick({ onChange, disabled = false }) {
   return (
     <div
       ref={padRef}
-      className="relative mx-auto h-44 w-44 touch-none rounded-full border border-slate-600 bg-slate-900"
+      className="relative mx-auto h-44 w-44 touch-none rounded-full border border-boxline bg-box"
       onPointerDown={(e) => {
         if (disabled) return;
         activePointer.current = e.pointerId;
@@ -83,7 +83,7 @@ export default function Joystick({ onChange, disabled = false }) {
       onLostPointerCapture={reset}
       style={{ opacity: disabled ? 0.5 : 1 }}
     >
-      <div className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-400" />
+      <div className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-mute" />
       <div
         className="pointer-events-none absolute left-1/2 top-1/2 h-12 w-12 rounded-full border border-accent bg-sky-400/20"
         style={thumbStyle}
