@@ -75,7 +75,7 @@ Both ESP32 tiers (Tier 2 `ESP32_CameraServer_AP_simple`, Tier 3 `ESP32_CameraSer
 
 ## 5c) Version Tracking Audit (2026-03-24)
 
-- `GIT_COMMIT_HASH` macro injected at compile time via `--build-property build.extra_flags`
+- `GIT_COMMIT_HASH` macro injected at compile time via `--build-property compiler.cpp.extra_flags`
 - Falls back to `"unknown"` if built without the flag (e.g., Arduino IDE)
 - `kProjectFirmwareVersion` format: `smartcar4activities-esp32-ws+<hash>`
 - Version printed to serial at boot
@@ -90,7 +90,7 @@ Both ESP32 tiers (Tier 2 `ESP32_CameraServer_AP_simple`, Tier 3 `ESP32_CameraSer
   - Globals: `59908` bytes (`18%`)
 - `/ws` handler uses IDF `httpd_ws_recv_frame` / `httpd_ws_send_frame_async`
 - `handle_ws_control_frames = true` — PING/PONG/CLOSE handled in firmware
-- TCP `SocketServer_Test()` converted to non-blocking stateful poll; yields to WebSocket if WS client is connected
+- TCP `SocketServer_Test()` converted to non-blocking stateful poll; a connected WS client takes priority: the TCP client is dropped (car stopped) and new TCP clients are refused
 - `MDNS.addService("ws", "tcp", 80)` added to mDNS advertisements
 
 ## 5a) IMU Telemetry Extension Audit (2026-03-21)
