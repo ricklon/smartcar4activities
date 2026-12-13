@@ -12,10 +12,8 @@
 #define GIT_COMMIT_HASH "unknown"
 #endif
 
-namespace
-{
+// Global, not in a namespace: app_httpd.cpp and CameraWebServer_WS.cpp read it.
 const char *kProjectFirmwareVersion = "smartcar4activities-esp32-ws+" GIT_COMMIT_HASH;
-}
 
 WiFiServer server(100);
 CameraWebServer_WS CameraWebServerWS;
@@ -42,9 +40,21 @@ bool TcpClientActive()
 
 void SocketServer_Test(void)
 {
-  // WebSocket takes priority — skip legacy TCP path if WS client is active
+  // WebSocket takes priority: drop any bridge (TCP) client and turn away new ones,
+  // so the two paths never share the UNO serial link.
   if (WsIsClientConnected())
   {
+    if (TcpClientActive())
+    {
+      s_tcp_client.stop();
+      Serial2.print("{\"N\":100}");
+      Serial.println("[TCP] Disconnected: WebSocket client took over");
+    }
+    WiFiClient rejected = server.available();
+    if (rejected)
+    {
+      rejected.stop();
+    }
     WA_en = false;
     return;
   }

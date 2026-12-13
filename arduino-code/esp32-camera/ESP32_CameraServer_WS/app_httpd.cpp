@@ -8,7 +8,6 @@
 #include <ctype.h>
 
 // Forward declarations — defined in ESP32_CameraServer_WS.ino
-bool TcpClientActive();
 extern const char *kProjectFirmwareVersion;
 
 #define PART_BOUNDARY "123456789000000000000987654321"
@@ -602,12 +601,6 @@ static esp_err_t ws_handler(httpd_req_t *req)
 void WsSerialPoll(void)
 {
   if (ws_client_fd < 0 || camera_httpd == NULL)
-  {
-    return;
-  }
-
-  // Skip Serial2 read if TCP client is also active (avoid garbled data)
-  if (TcpClientActive())
   {
     return;
   }

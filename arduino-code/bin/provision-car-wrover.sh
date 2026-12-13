@@ -102,7 +102,7 @@ sleep 3
 printf '\n=== Step 2/2: Flash main WS firmware ===\n'
 MAIN_SKETCH="$ROOT_DIR/arduino-code/esp32-camera/ESP32_CameraServer_WS/ESP32_CameraServer_WS.ino"
 "$ARDUINO_CLI" compile --fqbn "$FQBN" \
-  --build-property "build.extra_flags=-DGIT_COMMIT_HASH=\\\"${GIT_HASH}\\\"" \
+  --build-property "compiler.cpp.extra_flags=-DGIT_COMMIT_HASH=\"${GIT_HASH}\"" \
   "$MAIN_SKETCH"
 "$ARDUINO_CLI" upload -p "$PORT" --fqbn "$FQBN" "$MAIN_SKETCH"
 

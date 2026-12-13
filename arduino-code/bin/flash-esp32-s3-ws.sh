@@ -56,7 +56,7 @@ printf 'FQBN: %s\n' "$FQBN"
 printf 'Git hash: %s\n' "$GIT_HASH"
 
 "$ARDUINO_CLI" compile --fqbn "$FQBN" \
-  --build-property "build.extra_flags=-DGIT_COMMIT_HASH=\\\"${GIT_HASH}\\\"" \
+  --build-property "compiler.cpp.extra_flags=-DGIT_COMMIT_HASH=\"${GIT_HASH}\"" \
   "$SKETCH_PATH"
 "$ARDUINO_CLI" upload -p "$PORT" --fqbn "$FQBN" "$SKETCH_PATH"
 
