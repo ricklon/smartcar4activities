@@ -70,6 +70,24 @@ Exit code is the number of failed tests. Fix any failures before continuing.
 
 ---
 
+## Drive page (#31, Tier 3 WS firmware only)
+
+The mock (`wifi-control-ui/tools/mock-car.test.mjs`) checks the role rules only. These need a real car.
+
+1. **Page loads.** `http://<car>/` shows the driving page with the car name and firmware version. `http://<car>/camera` shows the stock camera page. Do this in AP mode (`192.168.4.1`) and on the LAN.
+2. **`/ws` exists.** Serial log has no `[HTTP] Failed to register` line. (Before the `max_uri_handlers` fix, `/ws` was the registration that failed.)
+3. **Drive.** Joystick and D-pad move the car in the right directions. Releasing, switching tabs, locking the phone and closing the page each stop it.
+4. **Keepalive failsafe.** While driving, turn Wi-Fi off on the phone. The car stops within about 1 s (serial: `Driver keepalive lost`).
+5. **Roles.** A second phone opens the page: it shows "Watching", cannot drive, sees distance and battery, and gets a still image. When the driver leaves, the watcher gets "Take control" and can drive.
+6. **Bridge first-come-first-served.** With a bridge connected, a phone can only watch. With a phone driving, the bridge is refused. Dashboard Direct mode shows "watching only" when it is not the driver.
+7. **Camera.** The driver's stream plays while the car drives, with no visible lag in driving.
+8. **Socket and AP limits.** Join phones one at a time until something fails: note how many watchers work, whether driving stays responsive, and whether a new phone can still load the page when the table is full. The car's own AP allows about 4 stations.
+9. **Back button.** Tap "Camera settings", press Back: the page reconnects.
+10. **Phones.** Repeat 1 to 5 on iOS Safari and Android Chrome. Touch joystick, no page scroll or zoom while driving.
+11. **Both kits.** S3/QMI8658C and WROVER/MPU6050.
+
+---
+
 ## Hardware variant notes
 
 | Check | ESP32-S3 | ESP32-WROVER |

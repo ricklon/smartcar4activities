@@ -39,6 +39,7 @@ export default function App() {
   });
   const [bridgeConnected, setBridgeConnected] = useState(false);
   const [carConnected, setCarConnected] = useState(false);
+  const [carRole, setCarRole] = useState(null); // Direct mode: 'driver' | 'watcher'
   const [lastFrame, setLastFrame] = useState('');
   const [vector, setVector] = useState({ x: 0, y: 0 });
   const [telemetry, setTelemetry] = useState({
@@ -164,10 +165,20 @@ export default function App() {
       ws.onmessage = (evt) => {
         const text = String(evt.data);
         setLastFrame(text);
+        // "@state {...}" is the car telling us whether we hold the driver slot. A watcher's
+        // commands are dropped by the car, so do not present it as connected.
+        if (text.startsWith('@state ')) {
+          try {
+            const role = JSON.parse(text.slice(7)).you;
+            setCarRole(role);
+            setCarConnected(role === 'driver');
+          } catch { /* ignore a malformed state frame */ }
+          return;
+        }
         handleCarFrame(text);
       };
-      ws.onclose = () => { setBridgeConnected(false); setCarConnected(false); };
-      ws.onerror = () => { setBridgeConnected(false); setCarConnected(false); };
+      ws.onclose = () => { setBridgeConnected(false); setCarConnected(false); setCarRole(null); };
+      ws.onerror = () => { setBridgeConnected(false); setCarConnected(false); setCarRole(null); };
       wsRef.current = ws;
       return;
     }
@@ -535,7 +546,7 @@ export default function App() {
               Snapshot
             </button>
             {connectionMode === 'direct' ? (
-              <Status label="Car WS" ok={carConnected} />
+              <Status label={carRole === 'watcher' ? 'Car WS (watching only: someone else is driving)' : 'Car WS'} ok={carConnected} />
             ) : (
               <>
                 <Status label="Bridge" ok={bridgeConnected} />

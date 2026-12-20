@@ -40,10 +40,30 @@ bool TcpClientActive()
   return s_tcp_client && s_tcp_client.connected();
 }
 
-void SocketServer_Test(void)
+// WiFiClient is not thread-safe and the loop task owns s_tcp_client. The HTTP server
+// task (WebSocket handlers) reads only this flag, which the loop task refreshes.
+static volatile bool s_tcp_active_flag = false;
+
+bool TcpClientActiveCached()
 {
-  // WebSocket takes priority: drop any bridge (TCP) client and turn away new ones,
-  // so the two paths never share the UNO serial link.
+  return s_tcp_active_flag;
+}
+
+// Called by WsSerialPoll() for each complete UNO frame.
+void TcpSendFrame(const String &frame)
+{
+  if (TcpClientActive())
+  {
+    s_tcp_client.print(frame);
+    Serial.print(frame);
+  }
+}
+
+static void SocketServer_TestInner(void)
+{
+  // A WebSocket DRIVER and a bridge never share the UNO serial link. Whoever got
+  // there first keeps the car; watchers (WebSocket clients without the driver slot)
+  // do not block the bridge.
   if (WsIsClientConnected())
   {
     if (TcpClientActive())
@@ -115,18 +135,7 @@ void SocketServer_Test(void)
     }
   }
 
-  // Read from Serial2 → TCP
-  while (Serial2.available())
-  {
-    char c = Serial2.read();
-    s_tcp_send_buf += c;
-    if (c == '}')
-    {
-      s_tcp_client.print(s_tcp_send_buf);
-      Serial.print(s_tcp_send_buf);
-      s_tcp_send_buf = "";
-    }
-  }
+  // UNO -> TCP is done by WsSerialPoll(), the only reader of Serial2.
 
   // Heartbeat every 1 s; disconnect after 3 missed replies
   if (millis() - s_tcp_hb_time > 1000)
@@ -152,6 +161,12 @@ void SocketServer_Test(void)
     }
     s_tcp_hb_time = millis();
   }
+}
+
+void SocketServer_Test(void)
+{
+  SocketServer_TestInner();
+  s_tcp_active_flag = TcpClientActive();
 }
 
 void setup()

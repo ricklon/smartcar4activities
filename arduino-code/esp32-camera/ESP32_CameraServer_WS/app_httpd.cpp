@@ -4,11 +4,15 @@
 #include "img_converters.h"
 #include "CameraWebServer_WS.h"
 #include "camera_index.h"
+#include "drive_page.h"
+#include <unistd.h>
 #include "Arduino.h"
 #include <ctype.h>
 
 // Forward declarations — defined in ESP32_CameraServer_WS.ino
 extern const char *kProjectFirmwareVersion;
+extern bool TcpClientActiveCached(); // flag kept by the loop task; never touch the WiFiClient from here
+extern void TcpSendFrame(const String &frame);
 
 #define PART_BOUNDARY "123456789000000000000987654321"
 static const char *_STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
@@ -268,6 +272,7 @@ static esp_err_t capture_handler(httpd_req_t *req)
   }
 
   httpd_resp_set_type(req, "image/jpeg");
+  httpd_resp_set_hdr(req, "Connection", "close"); // watchers poll this; do not pin a socket each
   httpd_resp_set_hdr(req, "Content-Disposition", "inline; filename=capture.jpg");
   httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
@@ -546,27 +551,235 @@ static esp_err_t index_handler(httpd_req_t *req)
 }
 
 // ---------------------------------------------------------------------------
-// WebSocket control endpoint — /ws
+// Drive page — served at "/" (the stock camera settings page moved to "/camera")
 // ---------------------------------------------------------------------------
 
-static int ws_client_fd = -1;
-static unsigned long ws_last_ping_ms = 0;
-static unsigned long ws_last_pong_ms = 0;
+static esp_err_t drive_page_handler(httpd_req_t *req)
+{
+  httpd_resp_set_type(req, "text/html");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  httpd_resp_set_hdr(req, "Connection", "close"); // the 7-socket budget is shared with WebSocket clients
+  return httpd_resp_send(req, kDrivePageHtml, HTTPD_RESP_USE_STRLEN);
+}
 
+// ---------------------------------------------------------------------------
+// WebSocket endpoint — /ws
+//
+// Many clients may connect; exactly one is the DRIVER and the rest are WATCHERS.
+//   * The first client becomes the driver, unless a bridge (TCP port 100) client
+//     already is. Watchers never take the car away from a driver.
+//   * Only the driver's frames reach the UNO. Everything the UNO says goes to
+//     every client (and to the bridge), so watchers see the sensor readings.
+//   * Frames that start with '@' are for the car, not the UNO:
+//       @ka       driver keepalive (arms the stop-on-silence watchdog)
+//       @claim    a watcher takes the driver slot if it is free
+//       @release  the driver gives the slot up
+//     The car sends "@state {json}" to each client when roles change.
+// ---------------------------------------------------------------------------
+
+static const int kWsMaxClients = 6;
+static const unsigned long kWsKeepaliveTimeoutMs = 1000;
+static const unsigned long kWsPongTimeoutMs = 4000;
+
+struct WsClient
+{
+  int fd;
+  unsigned long last_pong;
+};
+
+static WsClient ws_clients[kWsMaxClients];
+static int ws_driver_fd = -1;
+static unsigned long ws_driver_last_frame_ms = 0;
+static bool ws_driver_keepalive = false; // armed by the first @ka from this driver
+static bool ws_driver_moving = false;    // last command to the UNO was a drive (N=3)
+static volatile bool ws_state_dirty = false;
+static unsigned long ws_last_ping_ms = 0;
+static SemaphoreHandle_t ws_mutex = NULL;
+
+struct WsLock
+{
+  WsLock() { xSemaphoreTake(ws_mutex, portMAX_DELAY); }
+  ~WsLock() { xSemaphoreGive(ws_mutex); }
+};
+
+static void uno_stop(void)
+{
+  Serial2.print("{\"N\":100}");
+}
+
+// True when a WebSocket client currently holds the driver slot (the bridge yields to it).
 bool WsIsClientConnected()
 {
-  return ws_client_fd >= 0;
+  return ws_driver_fd >= 0;
+}
+
+static int ws_find_locked(int fd)
+{
+  for (int i = 0; i < kWsMaxClients; i++)
+  {
+    if (ws_clients[i].fd == fd)
+    {
+      return i;
+    }
+  }
+  return -1;
+}
+
+static void ws_become_driver_locked(int fd)
+{
+  ws_driver_fd = fd;
+  ws_driver_last_frame_ms = millis();
+  ws_driver_keepalive = false;
+  ws_driver_moving = false;
+  ws_state_dirty = true;
+}
+
+static bool ws_add_client(int fd)
+{
+  WsLock lock;
+  if (ws_find_locked(fd) < 0)
+  {
+    int slot = ws_find_locked(-1);
+    if (slot < 0)
+    {
+      return false;
+    }
+    ws_clients[slot].fd = fd;
+    ws_clients[slot].last_pong = millis();
+  }
+  // First come, first served: a bridge that is already driving keeps the car.
+  if (ws_driver_fd < 0 && !TcpClientActiveCached())
+  {
+    ws_become_driver_locked(fd);
+  }
+  ws_state_dirty = true;
+  return true;
+}
+
+static void ws_remove_client(int fd)
+{
+  bool was_driver = false;
+  {
+    WsLock lock;
+    int i = ws_find_locked(fd);
+    if (i >= 0)
+    {
+      ws_clients[i].fd = -1;
+      ws_state_dirty = true;
+    }
+    if (fd == ws_driver_fd)
+    {
+      ws_driver_fd = -1;
+      ws_driver_keepalive = false;
+      ws_driver_moving = false;
+      was_driver = true;
+    }
+  }
+  if (was_driver)
+  {
+    uno_stop();
+    Serial.printf("[WS] Driver fd=%d gone, car stopped\n", fd);
+  }
+}
+
+// httpd calls this for every socket it closes (the default would just close it).
+static void ws_close_fn(httpd_handle_t hd, int sockfd)
+{
+  ws_remove_client(sockfd);
+  close(sockfd);
+}
+
+// Forget a client and have httpd close its socket (used by the main loop when a
+// client stops answering or a send fails).
+static void ws_drop(int fd)
+{
+  ws_remove_client(fd);
+  httpd_sess_trigger_close(camera_httpd, fd);
+}
+
+static esp_err_t ws_send_text(int fd, const char *data, size_t len)
+{
+  httpd_ws_frame_t pkt;
+  memset(&pkt, 0, sizeof(pkt));
+  pkt.type = HTTPD_WS_TYPE_TEXT;
+  pkt.payload = (uint8_t *)data;
+  pkt.len = len;
+  return httpd_ws_send_frame_async(camera_httpd, fd, &pkt);
+}
+
+static String json_escape(const String &in)
+{
+  String out;
+  for (size_t i = 0; i < in.length(); i++)
+  {
+    char c = in[i];
+    if (c == '"' || c == '\\')
+    {
+      out += '\\';
+      out += c;
+    }
+    else if ((uint8_t)c >= 0x20)
+    {
+      out += c;
+    }
+  }
+  return out;
+}
+
+static const char *ws_driver_kind_locked()
+{
+  if (ws_driver_fd >= 0)
+  {
+    return "ws";
+  }
+  return TcpClientActiveCached() ? "bridge" : "none";
+}
+
+static void ws_handle_at_command(int fd, const String &msg)
+{
+  WsLock lock;
+  if (msg == "@ka")
+  {
+    if (fd == ws_driver_fd)
+    {
+      ws_driver_keepalive = true;
+      ws_driver_last_frame_ms = millis();
+    }
+  }
+  else if (msg == "@claim")
+  {
+    if (ws_driver_fd < 0 && !TcpClientActiveCached() && ws_find_locked(fd) >= 0)
+    {
+      ws_become_driver_locked(fd);
+      Serial.printf("[WS] fd=%d took the driver slot\n", fd);
+    }
+  }
+  else if (msg == "@release")
+  {
+    if (fd == ws_driver_fd)
+    {
+      ws_driver_fd = -1;
+      ws_driver_keepalive = false;
+      ws_driver_moving = false;
+      ws_state_dirty = true;
+      uno_stop();
+    }
+  }
 }
 
 static esp_err_t ws_handler(httpd_req_t *req)
 {
+  int fd = httpd_req_to_sockfd(req);
+
   if (req->method == HTTP_GET)
   {
     // WebSocket handshake
-    ws_client_fd = httpd_req_to_sockfd(req);
-    ws_last_ping_ms = millis();
-    ws_last_pong_ms = millis();
-    Serial.printf("[WS] Client connected fd=%d\n", ws_client_fd);
+    if (!ws_add_client(fd))
+    {
+      Serial.printf("[WS] Too many clients, refusing fd=%d\n", fd);
+      return ESP_FAIL;
+    }
+    Serial.printf("[WS] Client connected fd=%d\n", fd);
     return ESP_OK;
   }
 
@@ -583,6 +796,10 @@ static esp_err_t ws_handler(httpd_req_t *req)
   uint8_t *buf = NULL;
   if (ws_pkt.len > 0)
   {
+    if (ws_pkt.len > 512)
+    {
+      return ESP_ERR_INVALID_SIZE;
+    }
     buf = (uint8_t *)calloc(1, ws_pkt.len + 1);
     if (!buf)
     {
@@ -600,18 +817,50 @@ static esp_err_t ws_handler(httpd_req_t *req)
   if (ws_pkt.type == HTTPD_WS_TYPE_TEXT)
   {
     String msg = String((char *)ws_pkt.payload, ws_pkt.len);
-    Serial2.print(msg);
-    Serial.printf("[WS] -> UNO: %s\n", msg.c_str());
+    if (msg.startsWith("@"))
+    {
+      ws_handle_at_command(fd, msg);
+    }
+    else
+    {
+      bool is_driver;
+      {
+        WsLock lock;
+        is_driver = (fd == ws_driver_fd);
+        if (is_driver)
+        {
+          ws_driver_last_frame_ms = millis();
+          if (msg.indexOf("\"N\":3,") >= 0)
+          {
+            ws_driver_moving = true;
+          }
+          else if (msg.indexOf("\"N\":100") >= 0 || msg.indexOf("\"N\":110") >= 0 || msg.indexOf("\"N\":101") >= 0)
+          {
+            ws_driver_moving = false;
+          }
+        }
+      }
+      if (is_driver)
+      {
+        Serial2.print(msg);
+        Serial.printf("[WS] -> UNO: %s\n", msg.c_str());
+      }
+      // A watcher's commands are dropped on purpose.
+    }
   }
   else if (ws_pkt.type == HTTPD_WS_TYPE_PONG)
   {
-    ws_last_pong_ms = millis();
+    WsLock lock;
+    int i = ws_find_locked(fd);
+    if (i >= 0)
+    {
+      ws_clients[i].last_pong = millis();
+    }
   }
   else if (ws_pkt.type == HTTPD_WS_TYPE_CLOSE)
   {
-    Serial2.print("{\"N\":100}");
-    ws_client_fd = -1;
-    Serial.println("[WS] Client closed connection");
+    ws_remove_client(fd);
+    Serial.printf("[WS] Client fd=%d closed connection\n", fd);
   }
 
   if (buf)
@@ -621,64 +870,162 @@ static esp_err_t ws_handler(httpd_req_t *req)
   return ESP_OK;
 }
 
-// Called from the main loop — send Serial2 output to the WebSocket client
-// and issue periodic pings to detect stale connections.
+// Copy the current client fds out of the table so frames can be sent without holding the lock.
+static int ws_snapshot(int *fds)
+{
+  WsLock lock;
+  int n = 0;
+  for (int i = 0; i < kWsMaxClients; i++)
+  {
+    if (ws_clients[i].fd >= 0)
+    {
+      fds[n++] = ws_clients[i].fd;
+    }
+  }
+  return n;
+}
+
+static void ws_broadcast_state(void)
+{
+  int fds[kWsMaxClients];
+  int n = ws_snapshot(fds);
+  int driver_fd;
+  const char *kind;
+  {
+    WsLock lock;
+    driver_fd = ws_driver_fd;
+    kind = ws_driver_kind_locked();
+  }
+  int watchers = 0;
+  for (int i = 0; i < n; i++)
+  {
+    if (fds[i] != driver_fd)
+    {
+      watchers++;
+    }
+  }
+  String name = json_escape(CameraWebServerWS.GetCarName());
+  String fw = json_escape(String(kProjectFirmwareVersion));
+  for (int i = 0; i < n; i++)
+  {
+    String msg = "@state {\"you\":\"";
+    msg += (fds[i] == driver_fd) ? "driver" : "watcher";
+    msg += "\",\"driver\":\"";
+    msg += kind;
+    msg += "\",\"watchers\":" + String(watchers);
+    msg += ",\"name\":\"" + name + "\",\"fw\":\"" + fw + "\"}";
+    if (ws_send_text(fds[i], msg.c_str(), msg.length()) != ESP_OK)
+    {
+      ws_drop(fds[i]);
+    }
+  }
+}
+
+// Called from the main loop. The only reader of Serial2.
 void WsSerialPoll(void)
 {
-  if (ws_client_fd < 0 || camera_httpd == NULL)
+  if (camera_httpd == NULL || ws_mutex == NULL)
   {
     return;
   }
 
-  // Periodic ping and timeout check
-  if (millis() - ws_last_ping_ms > 1000)
-  {
-    if (millis() - ws_last_pong_ms > 4000)
-    {
-      Serial.println("[WS] Ping timeout, disconnecting");
-      Serial2.print("{\"N\":100}");
-      ws_client_fd = -1;
-      return;
-    }
-    httpd_ws_frame_t ping_pkt;
-    memset(&ping_pkt, 0, sizeof(httpd_ws_frame_t));
-    ping_pkt.type = HTTPD_WS_TYPE_PING;
-    esp_err_t ret = httpd_ws_send_frame_async(camera_httpd, ws_client_fd, &ping_pkt);
-    if (ret != ESP_OK)
-    {
-      Serial.printf("[WS] Ping error %d, disconnecting\n", ret);
-      Serial2.print("{\"N\":100}");
-      ws_client_fd = -1;
-      return;
-    }
-    ws_last_ping_ms = millis();
-  }
-
-  // Forward Serial2 output to the WebSocket client
+  // 1. Everything the UNO says goes to the bridge and to every WebSocket client.
   static String send_buf;
   while (Serial2.available())
   {
     char c = Serial2.read();
     send_buf += c;
-    if (c == '}')
+    if (send_buf.length() > 256)
     {
-      httpd_ws_frame_t ws_pkt;
-      memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));
-      ws_pkt.type = HTTPD_WS_TYPE_TEXT;
-      ws_pkt.payload = (uint8_t *)send_buf.c_str();
-      ws_pkt.len = send_buf.length();
-      esp_err_t ret = httpd_ws_send_frame_async(camera_httpd, ws_client_fd, &ws_pkt);
-      if (ret != ESP_OK)
-      {
-        Serial.printf("[WS] Send error %d, disconnecting\n", ret);
-        Serial2.print("{\"N\":100}");
-        ws_client_fd = -1;
-        send_buf = "";
-        return;
-      }
-      Serial.printf("[WS] <- UNO: %s\n", send_buf.c_str());
       send_buf = "";
     }
+    if (c == '}')
+    {
+      TcpSendFrame(send_buf);
+      int fds[kWsMaxClients];
+      int n = ws_snapshot(fds);
+      for (int i = 0; i < n; i++)
+      {
+        if (ws_send_text(fds[i], send_buf.c_str(), send_buf.length()) != ESP_OK)
+        {
+          Serial.printf("[WS] Send error to fd=%d, dropping\n", fds[i]);
+          ws_drop(fds[i]);
+        }
+      }
+      send_buf = "";
+    }
+  }
+
+  // 2. Ping everyone once a second; drop clients that stop answering.
+  unsigned long now = millis();
+  if (now - ws_last_ping_ms > 1000)
+  {
+    ws_last_ping_ms = now;
+    int fds[kWsMaxClients];
+    int n = ws_snapshot(fds);
+    for (int i = 0; i < n; i++)
+    {
+      bool stale = false;
+      {
+        WsLock lock;
+        int k = ws_find_locked(fds[i]);
+        stale = (k >= 0 && now - ws_clients[k].last_pong > kWsPongTimeoutMs);
+      }
+      if (stale)
+      {
+        Serial.printf("[WS] Ping timeout fd=%d\n", fds[i]);
+        ws_drop(fds[i]);
+        continue;
+      }
+      httpd_ws_frame_t ping;
+      memset(&ping, 0, sizeof(ping));
+      ping.type = HTTPD_WS_TYPE_PING;
+      if (httpd_ws_send_frame_async(camera_httpd, fds[i], &ping) != ESP_OK)
+      {
+        ws_drop(fds[i]);
+      }
+    }
+  }
+
+  // 3. Stop-on-silence. A driver that sends keepalives (the car's own page) must keep
+  //    sending them while the car is driving; a closed page, a sleeping phone or a lost
+  //    Wi-Fi link would otherwise leave the last drive command running.
+  bool silent = false;
+  {
+    WsLock lock;
+    silent = ws_driver_fd >= 0 && ws_driver_keepalive && ws_driver_moving &&
+             (millis() - ws_driver_last_frame_ms > kWsKeepaliveTimeoutMs);
+    if (silent)
+    {
+      ws_driver_moving = false;
+    }
+  }
+  if (silent)
+  {
+    Serial.println("[WS] Driver keepalive lost, stopping car");
+    uno_stop();
+  }
+
+  // 4. Tell clients when roles change (also when the bridge connects or leaves).
+  static String last_sig;
+  String sig;
+  {
+    WsLock lock;
+    int count = 0;
+    for (int i = 0; i < kWsMaxClients; i++)
+    {
+      if (ws_clients[i].fd >= 0)
+      {
+        count++;
+      }
+    }
+    sig = String(ws_driver_kind_locked()) + ":" + String(ws_driver_fd) + ":" + String(count);
+  }
+  if (ws_state_dirty || sig != last_sig)
+  {
+    ws_state_dirty = false;
+    last_sig = sig;
+    ws_broadcast_state();
   }
 }
 
@@ -686,8 +1033,14 @@ void startCameraServer()
 {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 
-  httpd_uri_t index_uri = {
+  httpd_uri_t drive_uri = {
       .uri = "/",
+      .method = HTTP_GET,
+      .handler = drive_page_handler,
+      .user_ctx = NULL};
+
+  httpd_uri_t index_uri = {
+      .uri = "/camera",
       .method = HTTP_GET,
       .handler = index_handler,
       .user_ctx = NULL};
@@ -748,23 +1101,34 @@ void startCameraServer()
       .is_websocket = true,
       .handle_ws_control_frames = true};
 
-  // The default limit is 8 URI handlers; this server registers 9. The last one
-  // registered is /ws, so without this the WebSocket endpoint does not exist.
+  // The default allows 8 URI handlers; this server registers more, and the ones past
+  // the limit (the last is /ws) would silently not exist.
   config.max_uri_handlers = 16;
+  // No LRU purge: it could evict the driver's socket to make room for a watcher.
+  config.lru_purge_enable = false;
+  config.close_fn = ws_close_fn;
+
+  for (int i = 0; i < kWsMaxClients; i++)
+  {
+    ws_clients[i].fd = -1;
+  }
+  ws_mutex = xSemaphoreCreateMutex();
 
   Serial.printf("Starting web server on port: '%d'\n", config.server_port);
   if (httpd_start(&camera_httpd, &config) == ESP_OK)
   {
-    httpd_register_uri_handler(camera_httpd, &index_uri);
-    httpd_register_uri_handler(camera_httpd, &cmd_uri);
-    httpd_register_uri_handler(camera_httpd, &status_uri);
-    httpd_register_uri_handler(camera_httpd, &wifi_page_uri);
-    httpd_register_uri_handler(camera_httpd, &wifi_status_uri);
-    httpd_register_uri_handler(camera_httpd, &wifi_config_uri);
-    httpd_register_uri_handler(camera_httpd, &wifi_forget_uri);
-    httpd_register_uri_handler(camera_httpd, &capture_uri);
-    httpd_register_uri_handler(camera_httpd, &ws_uri);
+    httpd_uri_t *uris[] = {&drive_uri, &index_uri, &cmd_uri, &status_uri, &wifi_page_uri,
+                           &wifi_status_uri, &wifi_config_uri, &wifi_forget_uri, &capture_uri, &ws_uri};
+    for (httpd_uri_t *u : uris)
+    {
+      esp_err_t r = httpd_register_uri_handler(camera_httpd, u);
+      if (r != ESP_OK)
+      {
+        Serial.printf("[HTTP] Failed to register %s: %d\n", u->uri, r);
+      }
+    }
   }
+  config.close_fn = NULL; // the stream server has no WebSocket clients
   config.server_port += 1;
   config.ctrl_port += 1;
   Serial.printf("Starting stream server on port: '%d'\n", config.server_port);
