@@ -28,7 +28,11 @@ export default function App() {
     return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'bigtrak-day' : 'bigtrak-night';
   });
   const [bridgeHost, setBridgeHost] = useState(() => localStorage.getItem('car-ui-bridge-host') || 'localhost:8787');
-  const [carHost, setCarHost] = useState(() => localStorage.getItem('car-ui-car-host') || '192.168.4.1');
+  const [carHost, setCarHost] = useState(() => {
+    // The fleet dashboard's Drive link opens the UI with ?carHost=<car ip>.
+    const fromLink = new URLSearchParams(window.location.search).get('carHost')?.trim();
+    return fromLink || localStorage.getItem('car-ui-car-host') || '192.168.4.1';
+  });
   const [tcpPort, setTcpPort] = useState(() => {
     const saved = Number(localStorage.getItem('car-ui-tcp-port'));
     return Number.isFinite(saved) && saved > 0 ? saved : 100;

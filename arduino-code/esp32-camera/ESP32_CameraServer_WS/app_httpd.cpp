@@ -182,15 +182,40 @@ static esp_err_t wifi_config_handler(httpd_req_t *req)
     return ESP_FAIL;
   }
 
+  dashboard_url.trim();
+  if (dashboard_url.length() > 0)
+  {
+    bool has_scheme = dashboard_url.startsWith("http://") || dashboard_url.startsWith("https://");
+    bool has_bad_char = dashboard_url.indexOf('"') >= 0 || dashboard_url.indexOf('\'') >= 0 ||
+                        dashboard_url.indexOf('<') >= 0 || dashboard_url.indexOf('>') >= 0 ||
+                        dashboard_url.indexOf(' ') >= 0;
+    if (!has_scheme || has_bad_char)
+    {
+      httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "dashboard_url must start with http:// and contain no spaces or quotes");
+      return ESP_FAIL;
+    }
+  }
+
   if (!CameraWebServerWS.SaveStationCredentials(station_ssid, station_password, station_hostname))
   {
     httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "failed to save credentials");
     return ESP_FAIL;
   }
 
+  // An empty value clears the saved dashboard.
+  if (!CameraWebServerWS.SaveDashboardUrl(dashboard_url))
+  {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "failed to save dashboard url");
+    return ESP_FAIL;
+  }
+
   String html;
   html += "<!doctype html><html><body><h1>Wi-Fi Saved</h1>";
   html += "<p>Saved SSID <strong>" + station_ssid + "</strong>.</p>";
+  if (dashboard_url.length() > 0)
+  {
+    html += "<p>Will register with dashboard <strong>" + dashboard_url + "</strong>.</p>";
+  }
   if (station_hostname.length() > 0)
   {
     html += "<p>Saved hostname <strong>" + station_hostname + ".local</strong>.</p>";

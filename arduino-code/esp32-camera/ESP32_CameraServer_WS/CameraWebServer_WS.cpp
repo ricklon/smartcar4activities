@@ -299,7 +299,12 @@ bool CameraWebServer_WS::SaveDashboardUrl(const String &url)
   {
     return false;
   }
-  bool ok = prefs.putString(kDashboardUrlKey, url) > 0;
+  // putString returns 0 for an empty string, so clear with remove() instead.
+  bool ok = url.isEmpty() ? true : prefs.putString(kDashboardUrlKey, url) > 0;
+  if (url.isEmpty())
+  {
+    prefs.remove(kDashboardUrlKey);
+  }
   prefs.end();
   return ok;
 }
