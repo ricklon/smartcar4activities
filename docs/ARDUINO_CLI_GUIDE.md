@@ -316,7 +316,7 @@ After upload:
 1. Power cycle the ESP32 camera
 2. Wait 10-15 seconds for boot
 3. Check WiFi for network `ELEGOO-XXXXXXXX`
-4. Connect and open `http://192.168.4.1` in browser
+4. Connect and open `http://192.168.4.1` in browser (Tier 3 WS firmware: the driving page; the camera settings are at `/camera`)
 
 ## Quick Reference Commands
 

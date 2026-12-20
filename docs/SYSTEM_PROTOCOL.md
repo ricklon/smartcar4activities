@@ -197,6 +197,27 @@ The camera web server also exposes local configuration endpoints:
 - `POST /wifi/forget`
   - clears stored local Wi-Fi credentials and reboots to AP mode
 
+### Browser -> ESP32 drive page and `/ws` (Tier 3 WS firmware only)
+
+- `GET /` is the car's own driving page (touch joystick, D-pad, stop). It needs no app, bridge or dashboard. The stock camera settings page is at `GET /camera`.
+- `GET /ws` is a WebSocket. Several clients may connect. Exactly one is the **driver**; the others are **watchers**.
+  - The first client becomes the driver, unless a bridge (TCP port 100) already is. First come, first served; a watcher never takes the car from a driver. A WebSocket driver and a bridge never share the UNO link.
+  - Only the driver's frames reach the UNO. A watcher's frames are dropped.
+  - Every frame the UNO sends goes to the bridge and to **all** WebSocket clients, so watchers see the sensor readings.
+  - Text frames that start with `@` are for the car, not the UNO (they are never forwarded):
+
+| Client -> car | Meaning |
+|---|---|
+| `@ka` | Driver keepalive. After the first `@ka` the car stops (`N=100`) if the driver is moving and sends nothing for 1 s. A driver that never sends `@ka` (the dashboard's Direct mode) is not watched this way, only by the 4 s ping timeout. |
+| `@claim` | A watcher takes the driver slot if it is free (no WebSocket driver, no bridge). |
+| `@release` | The driver gives the slot up; the car stops. |
+
+  - Car -> client: `@state {"you":"driver"|"watcher","driver":"ws"|"bridge"|"none","watchers":N,"name":"...","fw":"..."}`, sent on connect and whenever roles change. It does not look like a UNO reply (`{H_value}`), so existing parsers ignore it.
+  - The car stops (`N=100`) when the driver's socket closes, errors or times out.
+- The live camera stream (`:81/stream`) serves one viewer at a time, so the page streams to the driver and gives watchers a still image from `GET /capture` every 1.5 s.
+
+Desk check without hardware: `cd wifi-control-ui && node tools/mock-car.test.mjs` (the mock mirrors these rules; it is not the firmware). After editing `arduino-code/esp32-camera/drive-page/drive.html`, run `node arduino-code/bin/embed-drive-page.mjs` to regenerate `drive_page.h`.
+
 ### Bridge <-> ESP32
 
 The bridge sends raw brace-delimited text frames over TCP.

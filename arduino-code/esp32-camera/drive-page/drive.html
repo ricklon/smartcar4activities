@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Drive</title>
+<style>
+  :root { --bg:#10151c; --panel:#1b232e; --ink:#eef2f6; --dim:#8b98a8; --ok:#3ecf8e; --warn:#f5b84b; --stop:#e5484d; --accent:#4c9aff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:16px system-ui,sans-serif; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; gap:10px; padding:10px; max-width:560px; margin:0 auto; user-select:none; -webkit-user-select:none; }
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  header h1 { font-size:1.15rem; margin:0; }
+  header small { color:var(--dim); font-size:.75rem; text-align:right; }
+  #banner { padding:10px 12px; border-radius:10px; background:var(--panel); font-weight:600; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #banner.driver { border-left:6px solid var(--ok); }
+  #banner.watcher { border-left:6px solid var(--warn); }
+  #banner.offline { border-left:6px solid var(--stop); }
+  #banner button { font:inherit; font-weight:700; padding:8px 12px; border:0; border-radius:8px; background:var(--accent); color:#fff; }
+  #banner button[hidden] { display:none; }
+  #view { position:relative; background:#000; border-radius:10px; overflow:hidden; aspect-ratio:4/3; }
+  #view img { width:100%; height:100%; object-fit:contain; display:block; }
+  #view .note { position:absolute; left:8px; bottom:6px; font-size:.7rem; color:#fff; background:#0008; padding:2px 6px; border-radius:6px; }
+  #stats { display:flex; gap:8px; }
+  #stats div { flex:1; background:var(--panel); border-radius:10px; padding:6px 10px; font-size:.75rem; color:var(--dim); }
+  #stats b { display:block; color:var(--ink); font-size:1.1rem; }
+  #controls { display:flex; flex:1; gap:10px; align-items:center; justify-content:space-around; min-height:200px; }
+  body.watching #controls, body.watching #speedrow { opacity:.3; pointer-events:none; }
+  #pad { position:relative; width:min(46vw,210px); aspect-ratio:1; border-radius:50%; background:var(--panel); touch-action:none; }
+  #knob { position:absolute; left:50%; top:50%; width:38%; height:38%; margin:-19% 0 0 -19%; border-radius:50%; background:var(--accent); pointer-events:none; }
+  #dpad { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; width:min(40vw,180px); }
+  #dpad button { aspect-ratio:1; font-size:1.6rem; border:0; border-radius:12px; background:var(--panel); color:var(--ink); touch-action:none; }
+  #dpad button.on { background:var(--accent); }
+  #dpad .gap { visibility:hidden; }
+  #stop { width:100%; padding:18px; font-size:1.5rem; font-weight:800; letter-spacing:.06em; border:0; border-radius:14px; background:var(--stop); color:#fff; touch-action:manipulation; }
+  #speedrow { display:flex; align-items:center; gap:10px; font-size:.8rem; color:var(--dim); }
+  #speedrow input { flex:1; }
+  footer { font-size:.7rem; color:var(--dim); text-align:center; }
+  footer a { color:var(--dim); }
+</style>
+</head>
+<body class="watching">
+<header>
+  <h1 id="carname">Car</h1>
+  <small id="fw"></small>
+</header>
+<div id="banner" class="offline"><span id="role">Connecting…</span><button id="claim" hidden>Take control</button></div>
+<div id="view"><img id="cam" alt="Camera"><span class="note" id="camnote"></span></div>
+<div id="stats">
+  <div>Distance<b id="dist">–</b></div>
+  <div>Battery<b id="batt">–</b></div>
+  <div>Watching<b id="nwatch">0</b></div>
+</div>
+<div id="controls">
+  <div id="pad"><div id="knob"></div></div>
+  <div id="dpad">
+    <span class="gap"></span><button data-x="0" data-y="-1">▲</button><span class="gap"></span>
+    <button data-x="-1" data-y="0">◀</button><span class="gap"></span><button data-x="1" data-y="0">▶</button>
+    <span class="gap"></span><button data-x="0" data-y="1">▼</button><span class="gap"></span>
+  </div>
+</div>
+<div id="speedrow"><span>Speed</span><input id="speed" type="range" min="80" max="210" value="150"></div>
+<button id="stop">STOP</button>
+<footer><a href="/camera">Camera settings</a> · <a href="/wifi">Wi-Fi setup</a></footer>
+
+<script>
+(function () {
+  'use strict';
+  // Same mapping and defaults as wifi-control-ui/src/lib/protocol.js driveCommandFromVector.
+  var DEAD_ZONE = 0.2, MIN_SPEED = 45;
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+  function driveCommand(x, y, maxSpeed) {
+    if (Math.abs(x) < DEAD_ZONE && Math.abs(y) < DEAD_ZONE) return { N: 100, H: 'STOP' };
+    var dominant = Math.max(Math.abs(x), Math.abs(y));
+    var speed = clamp(Math.round(MIN_SPEED + dominant * (maxSpeed - MIN_SPEED)), MIN_SPEED, maxSpeed);
+    var dir;
+    if (Math.abs(y) >= Math.abs(x)) dir = y < 0 ? 3 : 4; else dir = x < 0 ? 1 : 2;
+    return { N: 3, D1: dir, D2: speed, H: 'DRV' };
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var ws = null, role = 'none', vec = { x: 0, y: 0 }, lastSent = '', retry = 0, closing = false;
+  var host = location.hostname, streamShown = false;
+
+  function isDriver() { return role === 'driver' && ws && ws.readyState === 1; }
+  function send(s) { if (ws && ws.readyState === 1) ws.send(s); }
+
+  function setBanner(cls, text, showClaim) {
+    $('banner').className = cls;
+    $('role').textContent = text;
+    $('claim').hidden = !showClaim;
+    document.body.classList.toggle('watching', cls !== 'driver');
+  }
+
+  function onState(s) {
+    role = s.you;
+    $('carname').textContent = s.name || 'Car';
+    $('fw').textContent = s.fw || '';
+    $('nwatch').textContent = s.watchers;
+    if (s.you === 'driver') {
+      setBanner('driver', "You're driving", false);
+    } else if (s.driver === 'none') {
+      setBanner('watcher', 'Nobody is driving', true);
+    } else {
+      setBanner('watcher', 'Watching — ' + (s.driver === 'bridge' ? 'the classroom laptop' : 'another driver') + ' is driving', false);
+    }
+    updateCamera();
+  }
+
+  // The camera's stream server serves one viewer at a time, so only the driver gets
+  // the live stream. Watchers refresh a still image instead.
+  var snapTimer = null;
+  function updateCamera() {
+    var img = $('cam');
+    if (role === 'driver') {
+      clearInterval(snapTimer); snapTimer = null;
+      if (!streamShown) { img.src = 'http://' + host + ':81/stream'; streamShown = true; }
+      $('camnote').textContent = '';
+    } else {
+      if (streamShown) { img.removeAttribute('src'); streamShown = false; }
+      if (!snapTimer) { snapTimer = setInterval(snap, 1500); snap(); }
+      $('camnote').textContent = 'snapshot';
+    }
+  }
+  function snap() {
+    if (document.hidden) return;
+    $('cam').src = '/capture?t=' + Date.now();
+  }
+
+  // Telemetry: only the driver asks the UNO, one probe at a time, so the serial link stays free for driving.
+  var probes = [{ N: 21, D1: 2, H: 'US' }, { N: 25, H: 'BV' }];
+  var probeIdx = 0;
+  setInterval(function () {
+    if (!isDriver()) return;
+    send(JSON.stringify(probes[probeIdx++ % probes.length]));
+  }, 500);
+
+  function onFrame(t) {
+    var m = /^\{([A-Z]+)_(.*)\}$/.exec(t);
+    if (!m) return;
+    var n = Number(m[2]);
+    if (m[1] === 'US') $('dist').textContent = isFinite(n) ? n + ' cm' : '–';
+    if (m[1] === 'BV') $('batt').textContent = isFinite(n) ? (n / 100).toFixed(2) + ' V' : '–';
+  }
+
+  function connect() {
+    closing = false;
+    ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = function () { retry = 0; lastSent = ''; };
+    ws.onmessage = function (e) {
+      var t = String(e.data);
+      if (t.indexOf('@state ') === 0) { try { onState(JSON.parse(t.slice(7))); } catch (x) {} }
+      else onFrame(t);
+    };
+    ws.onclose = function () {
+      role = 'none';
+      setBanner('offline', 'Disconnected — reconnecting…', false);
+      updateCamera();
+      if (!closing) setTimeout(connect, Math.min(4000, 500 + retry++ * 500));
+    };
+  }
+
+  // Send drive commands on change; the keepalive below covers "held but unchanged".
+  function maxSpeed() { return Number($('speed').value); }
+  function pushDrive(force) {
+    if (!isDriver()) return;
+    var body = JSON.stringify(driveCommand(vec.x, vec.y, maxSpeed()));
+    if (!force && body === lastSent) return;
+    lastSent = body;
+    send(body);
+  }
+  function setVec(x, y) { vec = { x: x, y: y }; pushDrive(false); }
+  function stopNow() {
+    vec = { x: 0, y: 0 };
+    knobTo(0, 0);
+    document.querySelectorAll('#dpad button.on').forEach(function (b) { b.classList.remove('on'); });
+    lastSent = JSON.stringify({ N: 100, H: 'STOP' });
+    send(lastSent);
+  }
+
+  // While the driver is connected: a keepalive every 200 ms, and the current drive
+  // command again so a dropped frame cannot leave the car on an old command.
+  // The car stops by itself if keepalives stop (page closed, phone asleep, Wi-Fi gone).
+  setInterval(function () {
+    if (!isDriver()) return;
+    send('@ka');
+    if (vec.x || vec.y) pushDrive(true);
+  }, 200);
+
+  // Joystick
+  var pad = $('pad'), knob = $('knob'), padId = null;
+  function knobTo(x, y) {
+    knob.style.transform = 'translate(' + (x * 81) + '%,' + (y * 81) + '%)';
+  }
+  function padMove(e) {
+    var r = pad.getBoundingClientRect();
+    var R = r.width / 2;
+    var x = (e.clientX - (r.left + R)) / R, y = (e.clientY - (r.top + R)) / R;
+    var len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    knobTo(x, y);
+    setVec(x, y);
+  }
+  pad.addEventListener('pointerdown', function (e) { if (padId !== null) return; padId = e.pointerId; pad.setPointerCapture(padId); padMove(e); });
+  pad.addEventListener('pointermove', function (e) { if (e.pointerId === padId) padMove(e); });
+  function padEnd(e) { if (e.pointerId !== padId) return; padId = null; stopNow(); }
+  pad.addEventListener('pointerup', padEnd);
+  pad.addEventListener('pointercancel', padEnd);
+  pad.addEventListener('lostpointercapture', padEnd);
+
+  // D-pad
+  document.querySelectorAll('#dpad button').forEach(function (b) {
+    b.addEventListener('pointerdown', function (e) { b.setPointerCapture(e.pointerId); b.classList.add('on'); setVec(Number(b.dataset.x), Number(b.dataset.y)); });
+    function up() { b.classList.remove('on'); stopNow(); }
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+  });
+
+  $('stop').addEventListener('pointerdown', stopNow);
+  $('speed').addEventListener('input', function () { pushDrive(false); });
+  $('claim').addEventListener('click', function () { send('@claim'); });
+
+  // Stop whenever the page is no longer in front of the driver.
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stopNow(); });
+  window.addEventListener('pagehide', function () { closing = true; stopNow(); });
+  window.addEventListener('blur', stopNow);
+
+  connect();
+})();
+</script>
+</body>
+</html>
