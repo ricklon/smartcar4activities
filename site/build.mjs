@@ -48,6 +48,8 @@ const PAGES = [
   {
     group: "Instructors and builders",
     items: [
+      { src: "docs/PRE_SESSION_SETUP.md", slug: "pre-session-setup", title: "Pre-session setup",
+        blurb: "The night-before checklist: flash, check the version, sticker and verify every car."},
       { src: "docs/FLASH_MATRIX.md", slug: "flash-matrix", title: "Flash matrix",
         blurb: "Which firmware goes on which board, for each kit version." },
       { src: "docs/ARDUINO_CLI_GUIDE.md", slug: "arduino-cli", title: "Arduino CLI guide",

@@ -43,6 +43,7 @@ The classroom guide (these docs as a website): **https://smartcar.coachablerobot
 ## Docs Index
 
 - [Quickstart](docs/QUICKSTART.md)
+- [Pre-Session Setup](docs/PRE_SESSION_SETUP.md)
 - [System Protocol](docs/SYSTEM_PROTOCOL.md)
 - [Project Overview](docs/PROJECT_OVERVIEW.md)
 - [STEM Activity Cards (Classroom)](docs/STEM_ACTIVITY_CARDS.md)
