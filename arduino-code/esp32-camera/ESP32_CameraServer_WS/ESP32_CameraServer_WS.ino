@@ -14,103 +14,143 @@
 #define GIT_COMMIT_HASH "unknown"
 #endif
 
-namespace
-{
+// Global, not in a namespace: app_httpd.cpp and CameraWebServer_WS.cpp read it.
 const char *kProjectFirmwareVersion = "smartcar4activities-esp32-ws+" GIT_COMMIT_HASH;
-}
 
 WiFiServer server(100);
 CameraWebServer_WS CameraWebServerWS;
 
 bool WA_en = false;
 
+// Forward declarations for functions defined in app_httpd.cpp
+bool WsIsClientConnected();
+void WsSerialPoll();
+
+// TCP socket state — static so state is preserved across loop() calls
+static WiFiClient s_tcp_client;
+static String s_tcp_read_buf;
+static String s_tcp_send_buf;
+static bool s_tcp_frame_started = false;
+static uint8_t s_tcp_hb_miss = 0;
+static bool s_tcp_hb_pending = false;
+static unsigned long s_tcp_hb_time = 0;
+
+bool TcpClientActive()
+{
+  return s_tcp_client && s_tcp_client.connected();
+}
+
 void SocketServer_Test(void)
 {
-  static bool ED_client = true;
-  WiFiClient client = server.available();
-  if (client)
+  // WebSocket takes priority: drop any bridge (TCP) client and turn away new ones,
+  // so the two paths never share the UNO serial link.
+  if (WsIsClientConnected())
   {
-    WA_en = true;
-    ED_client = true;
-    Serial.println("[Client connected]");
-    String readBuff;
-    String sendBuff;
-    uint8_t Heartbeat_count = 0;
-    bool Heartbeat_status = false;
-    bool data_begin = true;
-    while (client.connected())
+    if (TcpClientActive())
     {
-      if (client.available())
-      {
-        char c = client.read();
-        Serial.print(c);
-        if (true == data_begin && c == '{')
-        {
-          data_begin = false;
-        }
-        if (false == data_begin && c != ' ')
-        {
-          readBuff += c;
-        }
-        if (false == data_begin && c == '}')
-        {
-          data_begin = true;
-          if (true == readBuff.equals("{Heartbeat}"))
-          {
-            Heartbeat_status = true;
-          }
-          else
-          {
-            Serial2.print(readBuff);
-          }
-          readBuff = "";
-        }
-      }
-      if (Serial2.available())
-      {
-        char c = Serial2.read();
-        sendBuff += c;
-        if (c == '}')
-        {
-          client.print(sendBuff);
-          Serial.print(sendBuff);
-          sendBuff = "";
-        }
-      }
-
-      static unsigned long Heartbeat_time = 0;
-      if (millis() - Heartbeat_time > 1000)
-      {
-        client.print("{Heartbeat}");
-        if (true == Heartbeat_status)
-        {
-          Heartbeat_status = false;
-          Heartbeat_count = 0;
-        }
-        else if (false == Heartbeat_status)
-        {
-          Heartbeat_count += 1;
-        }
-        if (Heartbeat_count > 3)
-        {
-          Heartbeat_count = 0;
-          Heartbeat_status = false;
-          break;
-        }
-        Heartbeat_time = millis();
-      }
-    }
-    Serial2.print("{\"N\":100}");
-    client.stop();
-    Serial.println("[Client disconnected]");
-  }
-  else
-  {
-    if (ED_client == true)
-    {
-      ED_client = false;
+      s_tcp_client.stop();
       Serial2.print("{\"N\":100}");
+      Serial.println("[TCP] Disconnected: WebSocket client took over");
     }
+    WiFiClient rejected = server.available();
+    if (rejected)
+    {
+      rejected.stop();
+    }
+    WA_en = false;
+    return;
+  }
+
+  if (!TcpClientActive())
+  {
+    WiFiClient newClient = server.available();
+    if (newClient)
+    {
+      s_tcp_client = newClient;
+      s_tcp_read_buf = "";
+      s_tcp_send_buf = "";
+      s_tcp_frame_started = false;
+      s_tcp_hb_miss = 0;
+      s_tcp_hb_pending = false;
+      s_tcp_hb_time = millis();
+      WA_en = true;
+      Serial.println("[TCP] Client connected");
+    }
+    else
+    {
+      if (WA_en)
+      {
+        WA_en = false;
+        Serial2.print("{\"N\":100}");
+      }
+      return;
+    }
+  }
+
+  // Read from TCP → Serial2
+  while (s_tcp_client.available())
+  {
+    char c = s_tcp_client.read();
+    Serial.print(c);
+    if (!s_tcp_frame_started && c == '{')
+    {
+      s_tcp_frame_started = true;
+    }
+    if (s_tcp_frame_started && c != ' ')
+    {
+      s_tcp_read_buf += c;
+    }
+    if (s_tcp_frame_started && c == '}')
+    {
+      s_tcp_frame_started = false;
+      if (s_tcp_read_buf.equals("{Heartbeat}"))
+      {
+        s_tcp_hb_pending = true;
+      }
+      else
+      {
+        Serial2.print(s_tcp_read_buf);
+      }
+      s_tcp_read_buf = "";
+    }
+  }
+
+  // Read from Serial2 → TCP
+  while (Serial2.available())
+  {
+    char c = Serial2.read();
+    s_tcp_send_buf += c;
+    if (c == '}')
+    {
+      s_tcp_client.print(s_tcp_send_buf);
+      Serial.print(s_tcp_send_buf);
+      s_tcp_send_buf = "";
+    }
+  }
+
+  // Heartbeat every 1 s; disconnect after 3 missed replies
+  if (millis() - s_tcp_hb_time > 1000)
+  {
+    s_tcp_client.print("{Heartbeat}");
+    if (s_tcp_hb_pending)
+    {
+      s_tcp_hb_pending = false;
+      s_tcp_hb_miss = 0;
+    }
+    else
+    {
+      s_tcp_hb_miss++;
+    }
+    if (s_tcp_hb_miss > 3)
+    {
+      Serial.println("[TCP] Heartbeat timeout, disconnecting");
+      s_tcp_client.stop();
+      Serial2.print("{\"N\":100}");
+      s_tcp_hb_miss = 0;
+      WA_en = false;
+      return;
+    }
+    s_tcp_hb_time = millis();
   }
 }
 
@@ -146,5 +186,6 @@ void setup()
 void loop()
 {
   CameraWebServerWS.CameraWebServer_WS_Loop();
+  WsSerialPoll();
   SocketServer_Test();
 }

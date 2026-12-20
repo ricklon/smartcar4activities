@@ -1,6 +1,6 @@
 # Firmware Compatibility Checklist (UNO + ESP32-S3 + Web UI)
 
-Last verified: 2026-03-22
+Last verified: 2026-03-23
 
 This checklist defines the firmware contract required for `wifi-control-ui` and records current compile/audit status.
 
@@ -73,6 +73,26 @@ Both ESP32 tiers (Tier 2 `ESP32_CameraServer_AP_simple`, Tier 3 `ESP32_CameraSer
   - Size: `31144` bytes program (`96%`)
   - Globals: `1221` bytes (`59%`)
 
+## 5c) Version Tracking Audit (2026-03-24)
+
+- `GIT_COMMIT_HASH` macro injected at compile time via `--build-property compiler.cpp.extra_flags`
+- Falls back to `"unknown"` if built without the flag (e.g., Arduino IDE)
+- `kProjectFirmwareVersion` format: `smartcar4activities-esp32-ws+<hash>`
+- Version printed to serial at boot
+- Version exposed in `/wifi` HTML status card
+- Version included in `/wifi/status` JSON as `"firmware_version"`
+- All four WS flash/provision scripts updated: `flash-esp32-s3-ws.sh`, `flash-esp32-wrover-ws.sh`, `provision-car-s3.sh`, `provision-car-wrover.sh`
+
+## 5b) WebSocket Endpoint Audit (2026-03-23)
+
+- Tier 3 WS compile with `/ws` endpoint and non-blocking TCP path: `PASS`
+  - Size: `836741` bytes program (`25%` of `3342336`)
+  - Globals: `59908` bytes (`18%`)
+- `/ws` handler uses IDF `httpd_ws_recv_frame` / `httpd_ws_send_frame_async`
+- `handle_ws_control_frames = true` — PING/PONG/CLOSE handled in firmware
+- TCP `SocketServer_Test()` converted to non-blocking stateful poll; a connected WS client takes priority: the TCP client is dropped (car stopped) and new TCP clients are refused
+- `MDNS.addService("ws", "tcp", 80)` added to mDNS advertisements
+
 ## 5a) IMU Telemetry Extension Audit (2026-03-21)
 
 - UNO compile with `N=24` IMU telemetry: `PASS`
@@ -92,12 +112,20 @@ If your `arduino-cli` is in another path, substitute it below.
 CLI="/home/ra/Documents/ELEGOO Smart Robot Car Kit V4.0 2023.02.01/bin/arduino-cli"
 ```
 
-ESP32-S3 compile:
+ESP32-S3 compile (Tier 2 class firmware):
 
 ```bash
 "$CLI" compile --build-path /tmp/arduino-build-esp32 \
   --fqbn esp32:esp32:esp32s3:FlashSize=8M,PartitionScheme=default_8MB,PSRAM=opi,CDCOnBoot=cdc \
   "arduino-code/esp32-camera/ESP32_CameraServer_AP_simple/ESP32_CameraServer_AP_simple.ino"
+```
+
+ESP32-S3 compile (Tier 3 WS firmware):
+
+```bash
+"$CLI" compile --build-path /tmp/arduino-build-ws \
+  --fqbn esp32:esp32:esp32s3:FlashSize=8M,PartitionScheme=default_8MB,PSRAM=opi,CDCOnBoot=cdc \
+  "arduino-code/esp32-camera/ESP32_CameraServer_WS/ESP32_CameraServer_WS.ino"
 ```
 
 UNO compile:

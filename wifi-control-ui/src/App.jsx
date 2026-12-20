@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Joystick from './components/Joystick';
-import { driveCommandFromVector } from './lib/protocol';
+import { driveCommandFromVector, parseCarFrame, probesForMode } from './lib/protocol';
 
 const dpad = [
   null,
@@ -28,7 +28,11 @@ export default function App() {
     return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'bigtrak-day' : 'bigtrak-night';
   });
   const [bridgeHost, setBridgeHost] = useState(() => localStorage.getItem('car-ui-bridge-host') || 'localhost:8787');
-  const [carHost, setCarHost] = useState(() => localStorage.getItem('car-ui-car-host') || '192.168.4.1');
+  const [carHost, setCarHost] = useState(() => {
+    // The fleet dashboard's Drive link opens the UI with ?carHost=<car ip>.
+    const fromLink = new URLSearchParams(window.location.search).get('carHost')?.trim();
+    return fromLink || localStorage.getItem('car-ui-car-host') || '192.168.4.1';
+  });
   const [tcpPort, setTcpPort] = useState(() => {
     const saved = Number(localStorage.getItem('car-ui-tcp-port'));
     return Number.isFinite(saved) && saved > 0 ? saved : 100;
@@ -72,6 +76,19 @@ export default function App() {
     followTeachCm: 20
   });
 
+  const [connectionMode, setConnectionMode] = useState(() => {
+    // The fleet dashboard's Drive link passes ?mode=direct (and ?carHost=). A link
+    // that names a car without a mode also means Direct: the car is on this network.
+    const params = new URLSearchParams(window.location.search);
+    const fromLink = params.get('mode');
+    if (fromLink === 'direct' || fromLink === 'bridge') return fromLink;
+    if (params.get('carHost')) return 'direct';
+    return localStorage.getItem('car-ui-connection-mode') || 'bridge';
+  });
+  // ref so interval callbacks always see the current mode without stale closures
+  const connectionModeRef = useRef(connectionMode);
+  useEffect(() => { connectionModeRef.current = connectionMode; }, [connectionMode]);
+
   const wsRef = useRef(null);
   const lastCommandRef = useRef('');
   const streamImgRef = useRef(null);
@@ -101,8 +118,61 @@ export default function App() {
     localStorage.setItem('car-ui-tcp-port', String(tcpPort));
   }, [tcpPort]);
 
+  useEffect(() => {
+    localStorage.setItem('car-ui-connection-mode', connectionMode);
+  }, [connectionMode]);
+
+  // Parse a raw {KEY_value} frame from the car and update telemetry state.
+  const handleCarFrame = (frame) => {
+    setTelemetry((prev) => {
+      const rx = (prev.linkRxFrames || 0) + 1;
+      const base = { linkRxFrames: rx, linkLastFrameAt: Date.now(), updatedAt: Date.now() };
+      const parsed = parseCarFrame(frame);
+      if (!parsed) {
+        return { ...prev, ...base, linkParseMisses: (prev.linkParseMisses || 0) + 1 };
+      }
+      const { key, numericValue: n, value } = parsed;
+      const updates = {};
+      if (key === 'US') updates.ultrasonicCm = n;
+      if (key === 'UO') updates.obstacleDetected = value.toLowerCase() === 'true';
+      if (key === 'IL') updates.irLeft = n;
+      if (key === 'IM') updates.irMid = n;
+      if (key === 'IR') updates.irRight = n;
+      if (key === 'GR') updates.onGround = value.toLowerCase() === 'true';
+      if (key === 'AX') updates.imuAx = n;
+      if (key === 'AY') updates.imuAy = n;
+      if (key === 'AZ') updates.imuAz = n;
+      if (key === 'GX') updates.imuGx = n;
+      if (key === 'GY') updates.imuGy = n;
+      if (key === 'GZ') updates.imuGz = n;
+      if (key === 'YW') updates.imuYawCdeg = n;
+      if (key === 'BV') updates.batteryCentiV = n;
+      return { ...prev, ...base, ...updates };
+    });
+  };
+
   const connectBridge = () => {
     wsRef.current?.close();
+
+    if (connectionMode === 'direct') {
+      // Direct mode: connect straight to the car's /ws WebSocket endpoint
+      const ws = new WebSocket(`ws://${carHost}/ws`);
+      ws.onopen = () => {
+        setBridgeConnected(true);
+        setCarConnected(true);
+      };
+      ws.onmessage = (evt) => {
+        const text = String(evt.data);
+        setLastFrame(text);
+        handleCarFrame(text);
+      };
+      ws.onclose = () => { setBridgeConnected(false); setCarConnected(false); };
+      ws.onerror = () => { setBridgeConnected(false); setCarConnected(false); };
+      wsRef.current = ws;
+      return;
+    }
+
+    // Bridge mode: connect to the Node.js bridge which relays to the car over TCP
     const ws = new WebSocket(`ws://${bridgeHost}`);
 
     ws.onopen = () => {
@@ -145,7 +215,11 @@ export default function App() {
   const sendJsonCommand = (payload) => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    ws.send(JSON.stringify({ type: 'send-json', payload }));
+    if (connectionMode === 'direct') {
+      ws.send(JSON.stringify(payload));
+    } else {
+      ws.send(JSON.stringify({ type: 'send-json', payload }));
+    }
   };
 
   const sendDriveVectorNow = (nextVector) => {
@@ -155,7 +229,11 @@ export default function App() {
     const cmd = driveCommandFromVector(nextVector.x, nextVector.y, driveCfg);
     const body = JSON.stringify(cmd);
     lastCommandRef.current = body;
-    ws.send(JSON.stringify({ type: 'send-json', payload: cmd }));
+    if (connectionMode === 'direct') {
+      ws.send(body);
+    } else {
+      ws.send(JSON.stringify({ type: 'send-json', payload: cmd }));
+    }
   };
 
   const applyDriveVector = (nextVector) => {
@@ -219,19 +297,38 @@ export default function App() {
 
   useEffect(() => {
     if (activeMode !== 'manual') return;
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
     const timer = setInterval(() => {
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const cmd = driveCommandFromVector(vector.x, vector.y, driveCfg);
       const body = JSON.stringify(cmd);
       if (body === lastCommandRef.current) return;
       lastCommandRef.current = body;
-      ws.send(JSON.stringify({ type: 'send-json', payload: cmd }));
+      if (connectionModeRef.current === 'direct') {
+        ws.send(body);
+      } else {
+        ws.send(JSON.stringify({ type: 'send-json', payload: cmd }));
+      }
     }, driveCfg.sendIntervalMs);
 
     return () => clearInterval(timer);
   }, [vector.x, vector.y, driveCfg, activeMode]);
+
+  // Direct mode: poll the car for telemetry (mirrors what bridge.mjs does over TCP)
+  useEffect(() => {
+    if (connectionMode !== 'direct' || !carConnected) return;
+    let pollIndex = 0;
+    const timer = setInterval(() => {
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const probes = probesForMode(activeMode);
+      const probe = probes[pollIndex % probes.length];
+      pollIndex++;
+      ws.send(JSON.stringify(probe));
+    }, 180);
+    return () => clearInterval(timer);
+  }, [connectionMode, carConnected, activeMode]);
 
   useEffect(() => {
     const onDown = (e) => {
@@ -368,12 +465,15 @@ export default function App() {
               </select>
             </label>
             <label className="text-sm">
-              Bridge Host:Port
-              <input
+              Mode
+              <select
                 className="bt-input mt-1 w-full"
-                value={bridgeHost}
-                onChange={(e) => setBridgeHost(e.target.value)}
-              />
+                value={connectionMode}
+                onChange={(e) => setConnectionMode(e.target.value)}
+              >
+                <option value="bridge">Bridge (TCP relay)</option>
+                <option value="direct">Direct (WebSocket)</option>
+              </select>
             </label>
             <label className="text-sm">
               Car Host
@@ -383,21 +483,37 @@ export default function App() {
                 onChange={(e) => setCarHost(e.target.value)}
               />
             </label>
-            <label className="text-sm">
-              Car TCP Port
-              <input
-                className="bt-input mt-1 w-full"
-                value={tcpPort}
-                onChange={(e) => setTcpPort(Number(e.target.value || 100))}
-              />
-            </label>
+            {connectionMode === 'bridge' ? (
+              <label className="text-sm">
+                Bridge Host:Port
+                <input
+                  className="bt-input mt-1 w-full"
+                  value={bridgeHost}
+                  onChange={(e) => setBridgeHost(e.target.value)}
+                />
+              </label>
+            ) : (
+              <div />
+            )}
           </div>
+          {connectionMode === 'bridge' && (
+            <div className="mt-2">
+              <label className="text-sm">
+                Car TCP Port
+                <input
+                  className="bt-input mt-1 w-28"
+                  value={tcpPort}
+                  onChange={(e) => setTcpPort(Number(e.target.value || 100))}
+                />
+              </label>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               className="bt-action"
               onClick={connectBridge}
             >
-              Connect Bridge + Car
+              {connectionMode === 'direct' ? 'Connect Direct' : 'Connect Bridge + Car'}
             </button>
             {!isRecording ? (
               <button className="bt-action bt-action-go" onClick={startRecording}>
@@ -418,8 +534,14 @@ export default function App() {
             <button className="bt-action" onClick={saveSnapshot}>
               Snapshot
             </button>
-            <Status label="Bridge" ok={bridgeConnected} />
-            <Status label="Car TCP" ok={carConnected} />
+            {connectionMode === 'direct' ? (
+              <Status label="Car WS" ok={carConnected} />
+            ) : (
+              <>
+                <Status label="Bridge" ok={bridgeConnected} />
+                <Status label="Car TCP" ok={carConnected} />
+              </>
+            )}
             <span className={`bt-chip-record ${isRecording ? 'bg-amber-500/20 text-amber-300' : 'bg-box text-soft'}`}>
               Recording: {isRecording ? 'ON' : 'OFF'} ({recordCount} rows)
             </span>
