@@ -69,6 +69,11 @@ fi
 
 PORT="${PORT:-$DEFAULT_PORT}"
 ARDUINO_CLI="$(resolve_arduino_cli)"
+GIT_HASH="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+if [[ -n "$(git -C "$ROOT_DIR" status --porcelain -- arduino-code 2>/dev/null)" ]]; then
+  GIT_HASH="${GIT_HASH}-dirty"
+fi
+HASH_FLAG="compiler.cpp.extra_flags=-DGIT_COMMIT_HASH=\"${GIT_HASH}\""
 
 # Escape values for C string literals
 esc() { printf '%s' "$1" | sed "s/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g"; }
@@ -89,6 +94,7 @@ printf 'Hostname: %s\n' "$HOSTNAME"
 printf 'Car name: %s\n' "$CAR_NAME"
 printf 'Port:     %s\n' "$PORT"
 printf 'FQBN:     %s\n' "$FQBN"
+printf 'Git hash:     %s\n' "$GIT_HASH"
 
 printf '\n=== Step 1/2: Flash provisioner (writes NVS) ===\n'
 "$ARDUINO_CLI" compile --fqbn "$FQBN" "$PROVISIONER_SKETCH"
@@ -98,7 +104,7 @@ sleep 3
 
 printf '\n=== Step 2/2: Flash main WS firmware ===\n'
 MAIN_SKETCH="$ROOT_DIR/arduino-code/esp32-camera/ESP32_CameraServer_WS/ESP32_CameraServer_WS.ino"
-"$ARDUINO_CLI" compile --fqbn "$FQBN" "$MAIN_SKETCH"
+"$ARDUINO_CLI" compile --fqbn "$FQBN" --build-property "$HASH_FLAG" "$MAIN_SKETCH"
 "$ARDUINO_CLI" upload -p "$PORT" --fqbn "$FQBN" "$MAIN_SKETCH"
 
 printf '\n=== Provisioning complete ===\n'

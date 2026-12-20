@@ -8,9 +8,15 @@
 #include <WiFi.h>
 #include "esp_camera.h"
 
+// Set by the flash scripts from `git rev-parse --short HEAD` ("-dirty" if
+// arduino-code has uncommitted changes). Builds from the Arduino IDE say "unknown".
+#ifndef GIT_COMMIT_HASH
+#define GIT_COMMIT_HASH "unknown"
+#endif
+
 namespace
 {
-const char *kProjectFirmwareVersion = "smartcar4activities-esp32-ws 2026-03-22";
+const char *kProjectFirmwareVersion = "smartcar4activities-esp32-ws+" GIT_COMMIT_HASH;
 }
 
 WiFiServer server(100);
