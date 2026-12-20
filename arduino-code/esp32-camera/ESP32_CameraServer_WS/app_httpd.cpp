@@ -748,6 +748,10 @@ void startCameraServer()
       .is_websocket = true,
       .handle_ws_control_frames = true};
 
+  // The default limit is 8 URI handlers; this server registers 9. The last one
+  // registered is /ws, so without this the WebSocket endpoint does not exist.
+  config.max_uri_handlers = 16;
+
   Serial.printf("Starting web server on port: '%d'\n", config.server_port);
   if (httpd_start(&camera_httpd, &config) == ESP_OK)
   {
