@@ -8,6 +8,8 @@
 #include <WiFi.h>
 #include "esp_camera.h"
 
+// Set by the flash scripts from `git rev-parse --short HEAD` ("-dirty" if
+// arduino-code has uncommitted changes). Builds from the Arduino IDE say "unknown".
 #ifndef GIT_COMMIT_HASH
 #define GIT_COMMIT_HASH "unknown"
 #endif

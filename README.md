@@ -43,12 +43,14 @@ The classroom guide (these docs as a website): **https://smartcar.coachablerobot
 ## Docs Index
 
 - [Quickstart](docs/QUICKSTART.md)
+- [Pre-Session Setup](docs/PRE_SESSION_SETUP.md)
 - [System Protocol](docs/SYSTEM_PROTOCOL.md)
 - [Project Overview](docs/PROJECT_OVERVIEW.md)
 - [STEM Activity Cards (Classroom)](docs/STEM_ACTIVITY_CARDS.md)
 - [STEM Activity Cards (Cross-Platform)](docs/STEM_ACTIVITY_CARDS_CROSS_PLATFORM.md)
 - [STEM Activity Cards (IR Remote Only)](docs/STEM_ACTIVITY_CARDS_IR_REMOTE.md)
 - [Arduino CLI Guide](docs/ARDUINO_CLI_GUIDE.md)
+- [Power, Wiring and Programming](docs/POWER_AND_PROGRAMMING.md)
 - [ESP32-S3 Troubleshooting](docs/ESP32_S3_TROUBLESHOOTING.md)
 - [Licensing](docs/LICENSING.md)
 

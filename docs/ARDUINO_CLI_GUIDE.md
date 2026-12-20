@@ -131,7 +131,7 @@ For reliable UNO uploads on this car, isolate the UNO before flashing:
 4. Run the upload
 5. After upload completes, disconnect UNO USB and reconnect the car normally
 
-Why this matters:
+Why this matters (more in [Power, Wiring and Programming](POWER_AND_PROGRAMMING.md)):
 
 - the UNO uses its hardware serial pins for both USB upload and ESP32 communication
 - if the ESP32 is still attached and the car is powered, the shared serial lines can interfere with upload
@@ -195,7 +195,7 @@ pio device monitor -p /dev/ttyUSB0 -b 115200
 ### Upload Successful But Car Not Responding
 
 1. Verify correct firmware version for your hardware
-2. Check battery power (4x AA batteries)
+2. Check battery power (18650 lithium pack; see [Power, Wiring and Programming](POWER_AND_PROGRAMMING.md))
 3. Ensure power switch is ON
 4. Check all cable connections
 
