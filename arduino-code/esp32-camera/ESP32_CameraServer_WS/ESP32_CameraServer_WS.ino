@@ -40,6 +40,15 @@ bool TcpClientActive()
   return s_tcp_client && s_tcp_client.connected();
 }
 
+// WiFiClient is not thread-safe and the loop task owns s_tcp_client. The HTTP server
+// task (WebSocket handlers) reads only this flag, which the loop task refreshes.
+static volatile bool s_tcp_active_flag = false;
+
+bool TcpClientActiveCached()
+{
+  return s_tcp_active_flag;
+}
+
 // Called by WsSerialPoll() for each complete UNO frame.
 void TcpSendFrame(const String &frame)
 {
@@ -50,7 +59,7 @@ void TcpSendFrame(const String &frame)
   }
 }
 
-void SocketServer_Test(void)
+static void SocketServer_TestInner(void)
 {
   // A WebSocket DRIVER and a bridge never share the UNO serial link. Whoever got
   // there first keeps the car; watchers (WebSocket clients without the driver slot)
@@ -152,6 +161,12 @@ void SocketServer_Test(void)
     }
     s_tcp_hb_time = millis();
   }
+}
+
+void SocketServer_Test(void)
+{
+  SocketServer_TestInner();
+  s_tcp_active_flag = TcpClientActive();
 }
 
 void setup()

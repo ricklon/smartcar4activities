@@ -224,6 +224,11 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopNow(); });
   window.addEventListener('pagehide', function () { closing = true; stopNow(); });
   window.addEventListener('blur', stopNow);
+  // Coming back from /camera or /wifi via Back can restore this page from the browser's
+  // back/forward cache with a dead socket; reconnect instead of staying "reconnecting".
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) { closing = false; retry = 0; if (!ws || ws.readyState > 1) connect(); }
+  });
 
   connect();
 })();

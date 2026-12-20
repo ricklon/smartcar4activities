@@ -11,7 +11,7 @@
 
 // Forward declarations — defined in ESP32_CameraServer_WS.ino
 extern const char *kProjectFirmwareVersion;
-extern bool TcpClientActive();
+extern bool TcpClientActiveCached(); // flag kept by the loop task; never touch the WiFiClient from here
 extern void TcpSendFrame(const String &frame);
 
 #define PART_BOUNDARY "123456789000000000000987654321"
@@ -272,6 +272,7 @@ static esp_err_t capture_handler(httpd_req_t *req)
   }
 
   httpd_resp_set_type(req, "image/jpeg");
+  httpd_resp_set_hdr(req, "Connection", "close"); // watchers poll this; do not pin a socket each
   httpd_resp_set_hdr(req, "Content-Disposition", "inline; filename=capture.jpg");
   httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
@@ -557,6 +558,7 @@ static esp_err_t drive_page_handler(httpd_req_t *req)
 {
   httpd_resp_set_type(req, "text/html");
   httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  httpd_resp_set_hdr(req, "Connection", "close"); // the 7-socket budget is shared with WebSocket clients
   return httpd_resp_send(req, kDrivePageHtml, HTTPD_RESP_USE_STRLEN);
 }
 
@@ -646,7 +648,7 @@ static bool ws_add_client(int fd)
     ws_clients[slot].last_pong = millis();
   }
   // First come, first served: a bridge that is already driving keeps the car.
-  if (ws_driver_fd < 0 && !TcpClientActive())
+  if (ws_driver_fd < 0 && !TcpClientActiveCached())
   {
     ws_become_driver_locked(fd);
   }
@@ -730,7 +732,7 @@ static const char *ws_driver_kind_locked()
   {
     return "ws";
   }
-  return TcpClientActive() ? "bridge" : "none";
+  return TcpClientActiveCached() ? "bridge" : "none";
 }
 
 static void ws_handle_at_command(int fd, const String &msg)
@@ -746,7 +748,7 @@ static void ws_handle_at_command(int fd, const String &msg)
   }
   else if (msg == "@claim")
   {
-    if (ws_driver_fd < 0 && !TcpClientActive() && ws_find_locked(fd) >= 0)
+    if (ws_driver_fd < 0 && !TcpClientActiveCached() && ws_find_locked(fd) >= 0)
     {
       ws_become_driver_locked(fd);
       Serial.printf("[WS] fd=%d took the driver slot\n", fd);
