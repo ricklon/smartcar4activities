@@ -50,6 +50,8 @@ const PAGES = [
     items: [
       { src: "docs/FLASH_MATRIX.md", slug: "flash-matrix", title: "Flash matrix",
         blurb: "Which firmware goes on which board, for each kit version." },
+      { src: "docs/POWER_AND_PROGRAMMING.md", slug: "power-and-programming", title: "Power, wiring and programming",
+        blurb: "How the UNO and ESP32 share a serial link, and how to flash each without the other getting in the way." },
       { src: "docs/ARDUINO_CLI_GUIDE.md", slug: "arduino-cli", title: "Arduino CLI guide",
         blurb: "Compiling and uploading the firmware from the command line." },
       { src: "docs/FIRMWARE_COMPAT_CHECKLIST.md", slug: "firmware-checklist", title: "Firmware checklist",
