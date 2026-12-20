@@ -173,7 +173,7 @@ function render(cars) {
   tbody.innerHTML = cars.map((c) => {
     const stale = Date.now() - c.lastSeen > 30000;
     const batt = c.battery != null ? (c.battery / 100).toFixed(2) + '\u202fV' : '\u2014';
-    const driveUrl = 'http://' + uiHost + ':' + UI_PORT + '?carHost=' + encodeURIComponent(c.ip);
+    const driveUrl = 'http://' + uiHost + ':' + UI_PORT + '?mode=direct&carHost=' + encodeURIComponent(c.ip);
     return '<tr>' +
       '<td><span class="' + (stale ? 'stale' : 'online') + '">' + escHtml(c.id) + '</span></td>' +
       '<td>' + escHtml(c.ip) + '</td>' +

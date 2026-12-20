@@ -76,9 +76,15 @@ export default function App() {
     followTeachCm: 20
   });
 
-  const [connectionMode, setConnectionMode] = useState(
-    () => localStorage.getItem('car-ui-connection-mode') || 'bridge'
-  );
+  const [connectionMode, setConnectionMode] = useState(() => {
+    // The fleet dashboard's Drive link passes ?mode=direct (and ?carHost=). A link
+    // that names a car without a mode also means Direct: the car is on this network.
+    const params = new URLSearchParams(window.location.search);
+    const fromLink = params.get('mode');
+    if (fromLink === 'direct' || fromLink === 'bridge') return fromLink;
+    if (params.get('carHost')) return 'direct';
+    return localStorage.getItem('car-ui-connection-mode') || 'bridge';
+  });
   // ref so interval callbacks always see the current mode without stale closures
   const connectionModeRef = useRef(connectionMode);
   useEffect(() => { connectionModeRef.current = connectionMode; }, [connectionMode]);
