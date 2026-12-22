@@ -158,12 +158,19 @@ Browser -> bridge messages:
 {"type":"send-frame","payload":"{Heartbeat}"}
 ```
 
+- Stop the car and lock out driving, or release the lock (see "Stopping the car"):
+
+```json
+{"type":"estop"}
+{"type":"estop-release"}
+```
+
 Bridge -> browser messages:
 
 - Status:
 
 ```json
-{"type":"status","carConnected":true,"host":"192.168.4.1","port":100}
+{"type":"status","carConnected":true,"estop":false,"host":"192.168.4.1","port":100}
 ```
 
 - Raw car frame:
@@ -353,6 +360,29 @@ Speed mapping:
 - defaults currently target `45..210` in the UI
 
 The browser sends manual drive commands only while `activeMode === "manual"`.
+
+### Stopping the car
+
+`N=3` has no time limit: the UNO keeps driving until it is told otherwise. The bridge therefore sends `{"N":100,"H":"STOP"}` when:
+
+- no drive command has arrived for `600 ms` (set `DRIVE_TIMEOUT_MS` on the bridge to change it)
+- the browser that is driving disconnects
+- the last browser disconnects while an autonomous mode is running
+- any browser sends `estop`
+
+Rules for clients:
+
+- **Repeat the drive command while driving.** The UI repeats it every `sendIntervalMs` (default `80 ms`). The bridge forwards only changes, so the repeats add no UART traffic.
+- Send a stop when the page loses focus or is hidden, because the key or pointer release may never be reported.
+
+`estop` latches in the bridge. Until a browser sends `estop-release`, every command from every browser is dropped, and the lock survives page reloads and car reconnects. The stop frame is sent once and repeated three times. Releasing the lock does not restart the car. Restarting the bridge clears it.
+
+What this does not cover:
+
+- E-STOP is software and needs the Wi-Fi link. The car's power switch is the real backup.
+- If the car loses the bridge itself, it stops only when the ESP32 notices: at once if the socket closes, otherwise after more than 3 missed heartbeats (about 4 to 5 seconds).
+- If a browser's network drops without closing its connection, manual driving still stops after `600 ms`, but an autonomous mode keeps running.
+- `N=2` (drive for a set time) is not a substitute: the V2 (QMI8658C) firmware has its handler commented out.
 
 ### Mode control
 
