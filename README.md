@@ -92,6 +92,8 @@ If both commands print versions, you are ready to run the project.
   - Curated UNO and ESP32 firmware used by this project
 - `docs/`
   - Quickstart, protocol, overview, troubleshooting, and licensing docs
+- `robot-model/`
+  - Car dimensions, 3D model and URDF for physics simulation
 
 ## Quick Dev Run (UI + Bridge)
 
