@@ -15,12 +15,27 @@ A 3D model of the car and a URDF for physics simulation.
 | `smartcar_v4.urdf` | The simulation model, generated. Do not edit it. |
 | `build_urdf.py` | Writes the URDF from the JSON |
 | `check_model.py` | Loads the URDF in MuJoCo, checks its size, and drives it |
+| `drive_model.py` | Opens the car in MuJoCo's viewer so you can drive it |
 | `meshes/` | STL files, one per moving part and color, in millimeters |
 | `cad/` | The SolidCraft design, a STEP copy, and the scripts that build and export it |
 
+## Drive it in the simulator
+
+You need [uv](https://docs.astral.sh/uv/), which installs MuJoCo for you the first time. From the repository root:
+
+```bash
+uv run robot-model/drive_model.py
+```
+
+Click the 3D view, then use the arrow keys to drive, Enter to stop, 8 and 9 to turn the camera left and right, and Backspace to start over. Press 3 to show the collision shapes.
+
+On a Mac, MuJoCo needs its own launcher: `uv run --with mujoco --with numpy mjpython robot-model/drive_model.py`.
+
+Do not open `smartcar_v4.urdf` in the viewer directly. A URDF has no floor or motors, and MuJoCo fixes the car in place and hides its meshes.
+
 ## Update the model after measuring
 
-You need [uv](https://docs.astral.sh/uv/). From the repository root:
+From the repository root:
 
 1. Change the value in `robot-dimensions.json` and `robot-dimensions.md`.
 2. Run `uv run robot-model/build_urdf.py`.
@@ -49,7 +64,7 @@ The pan angle is the firmware's servo angle minus 90°, so a servo at 150° is a
 
 ## Use it
 
-- **MuJoCo:** `check_model.py` shows how to load the URDF, free it from the world, and add wheel motors and a floor.
+- **MuJoCo:** `make_spec()` in `check_model.py` shows how to load the URDF, free it from the world, and add wheel motors and a floor.
 - **ROS:** put this folder in a package and give the package's path:
   `uv run robot-model/build_urdf.py --mesh-prefix package://your_package/ --out your_package/smartcar_v4.urdf`
 - **Gazebo:** tire friction is included. You still need to add a drive plugin.
