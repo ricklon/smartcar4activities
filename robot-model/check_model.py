@@ -36,7 +36,8 @@ def val(group, key):
     return dims[group][key]["value"]
 
 
-def load():
+def make_spec():
+    """The car on a floor, free to move, with a speed-controlled motor on each wheel."""
     urdf = (HERE / "smartcar_v4.urdf").read_text(encoding="utf-8")
     if urdf != build(dims):
         print("FAIL smartcar_v4.urdf is out of date: run build_urdf.py")
@@ -62,8 +63,7 @@ def load():
         a.set_to_velocity(kv=0.02)
         a.forcerange = [-val("drive", "wheel_stall_torque"), val("drive", "wheel_stall_torque")]
         a.forcelimited = True
-    model = spec.compile()
-    return model, mujoco.MjData(model)
+    return spec
 
 
 def yaw(d):
@@ -87,7 +87,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--render", type=Path)
     args = ap.parse_args()
-    m, d = load()
+    m = make_spec().compile()
+    d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     r = val("wheels", "diameter") / 2000
 
@@ -176,4 +177,5 @@ def main():
     print("all checks passed")
 
 
-main()
+if __name__ == "__main__":
+    main()
