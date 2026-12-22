@@ -1,0 +1,84 @@
+{
+  "robot": "ELEGOO Smart Robot Car Kit V4.0 (with camera)",
+  "source_kit": "ELEGOO Smart Robot Car Kit V4.0 2023.02.01",
+  "recorded": "2026-12-22",
+  "units": { "length": "mm", "angle": "deg" },
+  "frame": {
+    "origin": "On the ground, on the centerline, midway between front and rear axles",
+    "x": "forward",
+    "y": "left",
+    "z": "up"
+  },
+  "status_values": {
+    "cad": "Measured from ELEGOO's STL files",
+    "manual": "Stated in the ELEGOO manual parts list",
+    "scaled": "Scaled from a manual drawing, using the plate as the ruler",
+    "typical": "Usual value for this part type, not measured",
+    "derived": "Calculated from other values here, so no better than they are",
+    "measured": "Measured on a real car"
+  },
+  "chassis": {
+    "plate_length": { "value": 230.8, "status": "cad" },
+    "plate_width": { "value": 132.5, "status": "cad" },
+    "plate_thickness": { "value": 4.5, "status": "cad" },
+    "plate_gap": { "value": 40, "status": "manual" },
+    "front_edge_x": { "value": 117, "tolerance": 3, "status": "scaled" }
+  },
+  "overall": {
+    "length": { "value": 231, "status": "cad" },
+    "width": { "value": 155, "tolerance": 10, "status": "derived", "measure_me": true },
+    "height": { "value": 177, "tolerance": 5, "status": "derived" }
+  },
+  "wheels": {
+    "count": 4,
+    "drive": "skid steer",
+    "diameter": { "value": 65, "tolerance": 2, "status": "typical", "measure_me": true },
+    "width": { "value": 26, "tolerance": 2, "status": "typical" },
+    "wheelbase": { "value": 83, "tolerance": 3, "status": "scaled" },
+    "track_width": { "value": 130, "tolerance": 10, "status": "derived", "measure_me": true },
+    "effective_track_width": { "value": null, "status": null, "measure_me": true }
+  },
+  "camera": {
+    "servo_position": "centered",
+    "lens_x": { "value": 93, "tolerance": 5, "status": "scaled" },
+    "lens_y": { "value": 0, "tolerance": 3, "status": "scaled" },
+    "lens_z": { "value": 165, "tolerance": 5, "status": "derived", "measure_me": true },
+    "tilt_up": { "value": 10, "tolerance": 3, "status": "scaled", "measure_me": true },
+    "pan_axis_x": { "value": 85, "tolerance": 5, "status": "scaled" }
+  },
+  "mounting": {
+    "bottom_plate_top_below_axle": { "value": 11.7, "tolerance": 1, "status": "scaled", "measure_me": true },
+    "ultrasonic_x": { "value": 110, "tolerance": 5, "status": "scaled" },
+    "ultrasonic_z": { "value": 106.6, "tolerance": 5, "status": "scaled" },
+    "line_sensor_x": { "value": 98.5, "tolerance": 3, "status": "scaled" },
+    "line_sensor_z": { "value": 6.6, "tolerance": 3, "status": "scaled" },
+    "imu_x": { "value": -1, "tolerance": 5, "status": "scaled" },
+    "imu_y": { "value": -27, "tolerance": 5, "status": "scaled" },
+    "imu_z": { "value": 97.9, "tolerance": 3, "status": "scaled" }
+  },
+  "mass": {
+    "units": "g",
+    "total": { "value": null, "status": null, "measure_me": true },
+    "plate_each": { "value": 115, "tolerance": 10, "status": "derived" },
+    "motor_with_block_each": { "value": 36, "tolerance": 5, "status": "typical" },
+    "pillar_each": { "value": 6.5, "tolerance": 1, "status": "typical" },
+    "battery_box": { "value": 130, "tolerance": 30, "status": "typical", "measure_me": true },
+    "uno_and_shield": { "value": 60, "tolerance": 15, "status": "typical" },
+    "line_sensor": { "value": 12, "tolerance": 4, "status": "typical" },
+    "servo_and_dead_plate": { "value": 12, "tolerance": 3, "status": "typical" },
+    "screws_and_cables": { "value": 40, "tolerance": 20, "status": "typical" },
+    "wheel_each": { "value": 35, "tolerance": 5, "status": "typical", "measure_me": true },
+    "pan_head": { "value": 17, "tolerance": 4, "status": "typical" },
+    "camera_with_bracket": { "value": 20, "tolerance": 5, "status": "typical" }
+  },
+  "drive": {
+    "wheel_max_speed": { "value": 25, "tolerance": 5, "status": "typical", "units": "rad/s", "measure_me": true },
+    "wheel_stall_torque": { "value": 0.08, "tolerance": 0.03, "status": "typical", "units": "N*m" },
+    "tire_friction": { "value": 0.8, "tolerance": 0.2, "status": "typical", "units": "coefficient" }
+  },
+  "servo": {
+    "pan_limit": { "value": 90, "status": "manual", "units": "deg either side of center" },
+    "max_speed": { "value": 8.7, "tolerance": 2, "status": "typical", "units": "rad/s" },
+    "stall_torque": { "value": 0.17, "tolerance": 0.03, "status": "typical", "units": "N*m" }
+  }
+}

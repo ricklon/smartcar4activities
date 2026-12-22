@@ -24,6 +24,8 @@ This folder is the standalone project workspace (separate from vendor package ro
 - `wifi-control-ui/`
   - React/Vite frontend
   - Node bridge: `wifi-control-ui/server/bridge.mjs`
+- `robot-model/`
+  - Car dimensions, CAD, meshes and the generated URDF. Edit `robot-dimensions.json`, never `smartcar_v4.urdf`
 
 ## Runtime Model
 
