@@ -168,7 +168,9 @@ def build(dims, mesh_prefix=""):
     wheel_d, wheel_w = v("wheels", "diameter"), v("wheels", "width")
     scale = (wheel_d / CAD_WHEEL["diameter"], wheel_w / CAD_WHEEL["width"], wheel_d / CAD_WHEEL["diameter"])
     kg, r, w = g("wheel_each") / 1000, radius / 1000, wheel_w / 1000
-    side, spin = kg * (3 * r * r + w * w) / 12, kg * r * r / 2
+    # A thick ring: the wheel is hollow, with its mass in the tire and rim.
+    ring = r * r + (v("wheels", "rim_diameter") / 2000) ** 2
+    side, spin = kg * (3 * ring + w * w) / 12, kg * ring / 2
     limit = f'    <axis xyz="0 1 0"/>\n    <limit effort="{num(v("drive", "wheel_stall_torque"))}" velocity="{num(v("drive", "wheel_max_speed"))}"/>\n'
     for name, sx, sy in (("front_left", 1, 1), ("front_right", 1, -1), ("rear_left", -1, 1), ("rear_right", -1, -1)):
         out.append(joint(f"{name}_wheel_joint", "continuous", "base_link", f"{name}_wheel",

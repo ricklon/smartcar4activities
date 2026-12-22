@@ -13,6 +13,7 @@
     "cad": "Measured from ELEGOO's STL files",
     "manual": "Stated in the ELEGOO manual parts list",
     "scaled": "Scaled from a manual drawing, using the plate as the ruler",
+    "datasheet": "Published by a seller of the same standard part, not by ELEGOO",
     "typical": "Usual value for this part type, not measured",
     "derived": "Calculated from other values here, so no better than they are",
     "measured": "Measured on a real car"
@@ -32,8 +33,9 @@
   "wheels": {
     "count": 4,
     "drive": "skid steer",
-    "diameter": { "value": 65, "tolerance": 2, "status": "typical", "measure_me": true },
-    "width": { "value": 26, "tolerance": 2, "status": "typical" },
+    "diameter": { "value": 65, "tolerance": 2, "status": "datasheet", "measure_me": true },
+    "width": { "value": 26.6, "tolerance": 0.6, "status": "datasheet" },
+    "rim_diameter": { "value": 51.8, "tolerance": 0.5, "status": "datasheet" },
     "wheelbase": { "value": 83, "tolerance": 3, "status": "scaled" },
     "track_width": { "value": 130, "tolerance": 10, "status": "derived", "measure_me": true },
     "effective_track_width": { "value": null, "status": null, "measure_me": true }
@@ -60,20 +62,20 @@
     "units": "g",
     "total": { "value": null, "status": null, "measure_me": true },
     "plate_each": { "value": 115, "tolerance": 10, "status": "derived" },
-    "motor_with_block_each": { "value": 36, "tolerance": 5, "status": "typical" },
+    "motor_with_block_each": { "value": 36, "tolerance": 2, "status": "datasheet" },
     "pillar_each": { "value": 6.5, "tolerance": 1, "status": "typical" },
     "battery_box": { "value": 130, "tolerance": 30, "status": "typical", "measure_me": true },
     "uno_and_shield": { "value": 60, "tolerance": 15, "status": "typical" },
     "line_sensor": { "value": 12, "tolerance": 4, "status": "typical" },
     "servo_and_dead_plate": { "value": 12, "tolerance": 3, "status": "typical" },
     "screws_and_cables": { "value": 40, "tolerance": 20, "status": "typical" },
-    "wheel_each": { "value": 35, "tolerance": 5, "status": "typical", "measure_me": true },
+    "wheel_each": { "value": 36, "tolerance": 4, "status": "datasheet", "measure_me": true },
     "pan_head": { "value": 17, "tolerance": 4, "status": "typical" },
     "camera_with_bracket": { "value": 20, "tolerance": 5, "status": "typical" }
   },
   "drive": {
-    "wheel_max_speed": { "value": 25, "tolerance": 5, "status": "typical", "units": "rad/s", "measure_me": true },
-    "wheel_stall_torque": { "value": 0.08, "tolerance": 0.03, "status": "typical", "units": "N*m" },
+    "wheel_max_speed": { "value": 30, "tolerance": 5, "status": "derived", "units": "rad/s", "measure_me": true },
+    "wheel_stall_torque": { "value": 0.078, "tolerance": 0.03, "status": "datasheet", "units": "N*m" },
     "tire_friction": { "value": 0.8, "tolerance": 0.2, "status": "typical", "units": "coefficient" }
   },
   "servo": {

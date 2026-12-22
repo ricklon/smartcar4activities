@@ -100,27 +100,27 @@
     <child link="front_left_wheel"/>
     <origin xyz="0.0415 0.065 0" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit effort="0.08" velocity="25"/>
+    <limit effort="0.078" velocity="30"/>
   </joint>
   <link name="front_left_wheel">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="0.035"/>
-      <inertia ixx="1.121385e-05" ixy="0" ixz="0" iyy="1.848438e-05" iyz="0" izz="1.121385e-05"/>
+      <mass value="0.036"/>
+      <inertia ixx="1.766622e-05" ixy="0" ixz="0" iyy="3.108708e-05" iyz="0" izz="1.766622e-05"/>
     </inertial>
     <visual>
-      <origin xyz="-0.0415 -0.065 0" rpy="0 0 0"/>
-      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="-0.0415 -0.0665 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="rubber"/>
     </visual>
     <visual>
-      <origin xyz="-0.0415 -0.065 0" rpy="0 0 0"/>
-      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="-0.0415 -0.0665 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="yellow"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="1.570796 0 0"/>
-      <geometry><cylinder radius="0.0325" length="0.026"/></geometry>
+      <geometry><cylinder radius="0.0325" length="0.0266"/></geometry>
     </collision>
   </link>
   <joint name="front_right_wheel_joint" type="continuous">
@@ -128,27 +128,27 @@
     <child link="front_right_wheel"/>
     <origin xyz="0.0415 -0.065 0" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit effort="0.08" velocity="25"/>
+    <limit effort="0.078" velocity="30"/>
   </joint>
   <link name="front_right_wheel">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="0.035"/>
-      <inertia ixx="1.121385e-05" ixy="0" ixz="0" iyy="1.848438e-05" iyz="0" izz="1.121385e-05"/>
+      <mass value="0.036"/>
+      <inertia ixx="1.766622e-05" ixy="0" ixz="0" iyy="3.108708e-05" iyz="0" izz="1.766622e-05"/>
     </inertial>
     <visual>
-      <origin xyz="0.0415 0.065 0" rpy="0 0 3.141593"/>
-      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="0.0415 0.0665 0" rpy="0 0 3.141593"/>
+      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="rubber"/>
     </visual>
     <visual>
-      <origin xyz="0.0415 0.065 0" rpy="0 0 3.141593"/>
-      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="0.0415 0.0665 0" rpy="0 0 3.141593"/>
+      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="yellow"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="1.570796 0 0"/>
-      <geometry><cylinder radius="0.0325" length="0.026"/></geometry>
+      <geometry><cylinder radius="0.0325" length="0.0266"/></geometry>
     </collision>
   </link>
   <joint name="rear_left_wheel_joint" type="continuous">
@@ -156,27 +156,27 @@
     <child link="rear_left_wheel"/>
     <origin xyz="-0.0415 0.065 0" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit effort="0.08" velocity="25"/>
+    <limit effort="0.078" velocity="30"/>
   </joint>
   <link name="rear_left_wheel">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="0.035"/>
-      <inertia ixx="1.121385e-05" ixy="0" ixz="0" iyy="1.848438e-05" iyz="0" izz="1.121385e-05"/>
+      <mass value="0.036"/>
+      <inertia ixx="1.766622e-05" ixy="0" ixz="0" iyy="3.108708e-05" iyz="0" izz="1.766622e-05"/>
     </inertial>
     <visual>
-      <origin xyz="-0.0415 -0.065 0" rpy="0 0 0"/>
-      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="-0.0415 -0.0665 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="rubber"/>
     </visual>
     <visual>
-      <origin xyz="-0.0415 -0.065 0" rpy="0 0 0"/>
-      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="-0.0415 -0.0665 0" rpy="0 0 0"/>
+      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="yellow"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="1.570796 0 0"/>
-      <geometry><cylinder radius="0.0325" length="0.026"/></geometry>
+      <geometry><cylinder radius="0.0325" length="0.0266"/></geometry>
     </collision>
   </link>
   <joint name="rear_right_wheel_joint" type="continuous">
@@ -184,27 +184,27 @@
     <child link="rear_right_wheel"/>
     <origin xyz="-0.0415 -0.065 0" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
-    <limit effort="0.08" velocity="25"/>
+    <limit effort="0.078" velocity="30"/>
   </joint>
   <link name="rear_right_wheel">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <mass value="0.035"/>
-      <inertia ixx="1.121385e-05" ixy="0" ixz="0" iyy="1.848438e-05" iyz="0" izz="1.121385e-05"/>
+      <mass value="0.036"/>
+      <inertia ixx="1.766622e-05" ixy="0" ixz="0" iyy="3.108708e-05" iyz="0" izz="1.766622e-05"/>
     </inertial>
     <visual>
-      <origin xyz="0.0415 0.065 0" rpy="0 0 3.141593"/>
-      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="0.0415 0.0665 0" rpy="0 0 3.141593"/>
+      <geometry><mesh filename="meshes/wheel_rubber.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="rubber"/>
     </visual>
     <visual>
-      <origin xyz="0.0415 0.065 0" rpy="0 0 3.141593"/>
-      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001 0.001"/></geometry>
+      <origin xyz="0.0415 0.0665 0" rpy="0 0 3.141593"/>
+      <geometry><mesh filename="meshes/wheel_yellow.stl" scale="0.001 0.001023077 0.001"/></geometry>
       <material name="yellow"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="1.570796 0 0"/>
-      <geometry><cylinder radius="0.0325" length="0.026"/></geometry>
+      <geometry><cylinder radius="0.0325" length="0.0266"/></geometry>
     </collision>
   </link>
 
