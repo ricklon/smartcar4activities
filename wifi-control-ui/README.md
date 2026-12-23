@@ -37,6 +37,11 @@ Browser cannot open raw TCP directly to `192.168.4.1:100`, so this project uses 
 2. Bridge connects to car control socket (`192.168.4.1:100`)
 3. Bridge forwards commands and polls telemetry (`N21`, `N22`, `N23`)
 4. Bridge replies to ESP32 heartbeat to keep TCP session alive
+5. Bridge stops the car if drive commands stop arriving or the driver's page closes
+
+The red **E-STOP** at the top of the page stops the car and locks driving on every connected page until someone presses **Release E-STOP**. It needs the Wi-Fi link, so the car's power switch is still the real backup.
+
+Run the bridge tests (no car needed) with `npm test`.
 
 ## Requirements
 

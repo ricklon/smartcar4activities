@@ -275,3 +275,40 @@ body {
   background: #1877a1 !important;
   color: #f7f7f7 !important;
 }
+
+/* E-STOP: fixed emergency colours, the same in every theme */
+.estop-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #1c1917;
+  color: #fff;
+  border-bottom: 4px solid #facc15;
+}
+.estop-bar-on { background: #991b1b; }
+.estop-button {
+  min-height: 56px;
+  padding: 0 28px;
+  border-radius: 9999px;
+  border: 4px solid #facc15;
+  background: #dc2626;
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.estop-button[aria-pressed='true'] { background: #7f1d1d; transform: translateY(2px); }
+.estop-release {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1917;
+  font-weight: 700;
+}
+.estop-button:focus-visible, .estop-release:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

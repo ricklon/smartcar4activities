@@ -44,9 +44,11 @@ Use this sheet during class. Startup steps match `docs/QUICKSTART.md`.
 
 ## 6) Safety Rules
 
-1. Keep one finger ready for `■` stop.
-2. Do not drive off tables or near edges.
-3. If control feels wrong, press stop and reconnect.
+1. Emergency? Press the red `E-STOP` at the top of the page. Driving stays locked until you press `Release E-STOP`.
+2. If the car does not stop, use its power switch.
+3. Keep one finger ready for `■` stop.
+4. Do not drive off tables or near edges.
+5. If control feels wrong, press stop and reconnect.
 
 ## 7) Data Collection
 

@@ -74,6 +74,8 @@ export default function App() {
 
   const wsRef = useRef(null);
   const lastCommandRef = useRef('');
+  const [estop, setEstop] = useState(false);
+  const estopRef = useRef(false);
   const streamImgRef = useRef(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordCount, setRecordCount] = useState(0);
@@ -107,6 +109,7 @@ export default function App() {
 
     ws.onopen = () => {
       setBridgeConnected(true);
+      if (estopRef.current) ws.send(JSON.stringify({ type: 'estop' }));
       ws.send(
         JSON.stringify({
           type: 'connect-car',
@@ -120,6 +123,8 @@ export default function App() {
       const msg = JSON.parse(evt.data);
       if (msg.type === 'status') {
         setCarConnected(Boolean(msg.carConnected));
+        // The bridge holds the E-STOP, so every page connected to it agrees.
+        if (typeof msg.estop === 'boolean') applyEstop(msg.estop);
       }
       if (msg.type === 'frame') {
         setLastFrame(msg.frame ?? '');
@@ -148,8 +153,24 @@ export default function App() {
     ws.send(JSON.stringify({ type: 'send-json', payload }));
   };
 
+  const applyEstop = (on) => {
+    estopRef.current = on;
+    setEstop(on);
+    if (!on) return;
+    lastCommandRef.current = '';
+    setVector({ x: 0, y: 0 });
+    setActiveMode('manual');
+  };
+
+  const sendEstop = (on) => {
+    applyEstop(on);
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: on ? 'estop' : 'estop-release' }));
+  };
+
   const sendDriveVectorNow = (nextVector) => {
-    if (activeMode !== 'manual') return;
+    if (activeMode !== 'manual' || estopRef.current) return;
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     const cmd = driveCommandFromVector(nextVector.x, nextVector.y, driveCfg);
@@ -159,6 +180,7 @@ export default function App() {
   };
 
   const applyDriveVector = (nextVector) => {
+    if (estopRef.current) return;
     setVector(nextVector);
     sendDriveVectorNow(nextVector);
   };
@@ -218,20 +240,37 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (activeMode !== 'manual') return;
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (activeMode !== 'manual' || estop) return;
 
     const timer = setInterval(() => {
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const cmd = driveCommandFromVector(vector.x, vector.y, driveCfg);
       const body = JSON.stringify(cmd);
-      if (body === lastCommandRef.current) return;
+      // Repeat drive commands while driving: the bridge stops the car when they dry up.
+      if (body === lastCommandRef.current && cmd.N !== 3) return;
       lastCommandRef.current = body;
       ws.send(JSON.stringify({ type: 'send-json', payload: cmd }));
     }, driveCfg.sendIntervalMs);
 
     return () => clearInterval(timer);
-  }, [vector.x, vector.y, driveCfg, activeMode]);
+  }, [vector.x, vector.y, driveCfg, activeMode, estop]);
+
+  useEffect(() => {
+    // A key or pointer released outside the page is never reported, so let go here.
+    const release = () => {
+      if (activeMode === 'manual') applyDriveVector({ x: 0, y: 0 });
+    };
+    const onVisibility = () => {
+      if (document.hidden) release();
+    };
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [activeMode, driveCfg]);
 
   useEffect(() => {
     const onDown = (e) => {
@@ -351,6 +390,7 @@ export default function App() {
 
   return (
     <main className="min-h-full bg-gradient-to-b from-appFrom via-appMid to-appTo text-ink">
+      <EstopBar active={estop} connected={carConnected} onStop={() => sendEstop(true)} onRelease={() => sendEstop(false)} />
       <div className="mx-auto grid max-w-7xl gap-4 p-4 lg:grid-cols-[1.4fr_1fr]">
         <section className="panel">
           <h1 className="mb-3 text-xl font-semibold">Robot WiFi Control Dashboard</h1>
@@ -434,6 +474,7 @@ export default function App() {
             />
           </div>
           <CarModesPanel
+            locked={estop}
             activeMode={activeMode}
             selectedMode={selectedMode}
             onSelectMode={selectMode}
@@ -452,14 +493,14 @@ export default function App() {
         <section className="grid gap-4">
           <div className="panel">
             <h2 className="mb-2 text-lg font-semibold">Control</h2>
-            <Joystick onChange={applyDriveVector} disabled={activeMode !== 'manual'} />
+            <Joystick onChange={applyDriveVector} disabled={activeMode !== 'manual' || estop} />
             <div className="mx-auto mt-3 grid w-44 grid-cols-3 gap-2">
               {dpad.map((a, i) =>
                 a ? (
                   <button
                     key={`${a.label}-${i}`}
                     className={`bt-dpad disabled:cursor-not-allowed disabled:opacity-40 ${a.label === '■' ? 'bt-stop' : ''}`}
-                    disabled={activeMode !== 'manual'}
+                    disabled={activeMode !== 'manual' || estop}
                     onPointerDown={() => applyDriveVector(a.vec)}
                     onPointerUp={() => applyDriveVector({ x: 0, y: 0 })}
                     onPointerLeave={() => applyDriveVector({ x: 0, y: 0 })}
@@ -521,6 +562,7 @@ function SensorGroup({ title, subtitle, rows }) {
 }
 
 function CarModesPanel({
+  locked,
   activeMode,
   selectedMode,
   onSelectMode,
@@ -579,8 +621,9 @@ function CarModesPanel({
       </div>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
-          className="bt-action bt-action-go"
+          className="bt-action bt-action-go disabled:cursor-not-allowed disabled:opacity-40"
           onClick={onModeOn}
+          disabled={locked}
         >
           Turn ON Selected
         </button>
@@ -992,4 +1035,29 @@ function clampNum(raw, min, max, fallback) {
   const n = Number(raw);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
+}
+
+function EstopBar({ active, connected, onStop, onRelease }) {
+  let message = 'Press E-STOP to stop the car right away.';
+  if (active) message = 'STOPPED. Driving is locked. Check the car, then release.';
+  if (!connected) {
+    message = active
+      ? 'Driving is locked, but this page is not connected to the car. If it is moving, use its power switch.'
+      : 'Not connected: E-STOP cannot reach the car. Use its power switch.';
+  }
+  return (
+    <div className={`estop-bar ${active ? 'estop-bar-on' : ''}`}>
+      <button type="button" className="estop-button" aria-pressed={active} onPointerDown={onStop} onClick={onStop}>
+        E-STOP
+      </button>
+      <p className="min-w-[11rem] flex-1 text-sm font-semibold" role="status">
+        {message}
+      </p>
+      {active && (
+        <button type="button" className="estop-release" onClick={onRelease}>
+          Release E-STOP
+        </button>
+      )}
+    </div>
+  );
 }

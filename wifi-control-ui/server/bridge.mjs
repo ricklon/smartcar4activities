@@ -12,54 +12,130 @@ let rxFrames = 0;
 let parseMisses = 0;
 let bridgeMode = 'manual';
 
+// The car keeps doing the last thing it was told, so the bridge has to notice
+// when nobody is driving any more. See "Stopping the car" in SYSTEM_PROTOCOL.md.
+const DRIVE_TIMEOUT_MS = Number(process.env.DRIVE_TIMEOUT_MS || 600);
+const DRIVE_COMMANDS = new Set([1, 2, 3, 4, 102]);
+const STOP_FRAME = JSON.stringify({ N: 100, H: 'STOP' });
+let driver = null; // the browser whose drive command the car is following
+let lastDriveAt = 0;
+let lastDriveFrame = '';
+let estop = false;
+let estopRepeats = 0;
+
 const wss = new WebSocketServer({ port: WS_PORT });
 console.log(`[bridge] websocket listening on ws://0.0.0.0:${WS_PORT}`);
 
 wss.on('connection', (ws) => {
-  ws.send(JSON.stringify({ type: 'status', carConnected }));
+  ws.send(JSON.stringify({ type: 'status', carConnected, estop }));
 
   ws.on('message', (raw) => {
     try {
       const msg = JSON.parse(String(raw));
-      handleClientMessage(msg);
+      handleClientMessage(ws, msg);
     } catch (err) {
       ws.send(JSON.stringify({ type: 'error', message: `Bad JSON message: ${err.message}` }));
     }
   });
 
   ws.on('close', () => {
-    // keep bridge running for reconnects
+    // The bridge keeps running for reconnects, but the car must not.
+    if (ws === driver) stopCar('driver disconnected');
+    else if (wss.clients.size === 0 && bridgeMode !== 'manual') stopCar('last browser disconnected');
   });
 });
 
-function handleClientMessage(msg) {
+function handleClientMessage(ws, msg) {
   if (msg.type === 'connect-car') {
     connectCar(msg.host || '192.168.4.1', Number(msg.port || 100));
     return;
   }
 
+  if (msg.type === 'estop') {
+    estop = true;
+    estopRepeats = 3;
+    stopCar('E-STOP');
+    broadcast({ type: 'status', carConnected, estop });
+    return;
+  }
+
+  if (msg.type === 'estop-release') {
+    estop = false;
+    console.log('[bridge] E-STOP released');
+    broadcast({ type: 'status', carConnected, estop });
+    return;
+  }
+
   if (msg.type === 'send-frame' && typeof msg.payload === 'string') {
-    sendRawToCar(msg.payload);
+    let payload = null;
+    try {
+      payload = JSON.parse(msg.payload);
+    } catch {
+      // Not JSON, such as {Heartbeat}.
+    }
+    sendCommand(ws, payload, msg.payload);
     return;
   }
 
   if (msg.type === 'send-json' && msg.payload && typeof msg.payload === 'object') {
-    updateBridgeModeFromPayload(msg.payload);
-    sendRawToCar(JSON.stringify(msg.payload));
+    sendCommand(ws, msg.payload, JSON.stringify(msg.payload));
   }
 }
+
+function sendCommand(ws, payload, frame) {
+  if (estop) return; // the car is already stopped; nothing else gets through
+  updateBridgeModeFromPayload(payload);
+
+  const n = Number(payload?.N);
+  if (DRIVE_COMMANDS.has(n)) {
+    driver = ws;
+    lastDriveAt = Date.now();
+    // Browsers repeat the command while driving. The car only needs changes,
+    // and its 9600-baud link has no room for the repeats.
+    if (frame === lastDriveFrame) return;
+    lastDriveFrame = frame;
+  } else if (n === 100 || n === 101 || n === 110) {
+    clearDriver();
+  }
+  sendRawToCar(frame);
+}
+
+function clearDriver() {
+  driver = null;
+  lastDriveFrame = '';
+}
+
+function stopCar(reason) {
+  clearDriver();
+  bridgeMode = 'manual';
+  sendRawToCar(STOP_FRAME);
+  console.log(`[bridge] stopping car: ${reason}`);
+}
+
+setInterval(() => {
+  if (driver && Date.now() - lastDriveAt > DRIVE_TIMEOUT_MS) stopCar('drive commands stopped arriving');
+}, 50);
+
+// Send an E-STOP a few more times in case the car missed the first one.
+setInterval(() => {
+  if (!estop || estopRepeats <= 0) return;
+  estopRepeats -= 1;
+  sendRawToCar(STOP_FRAME);
+}, 250);
 
 function connectCar(host, port) {
   disconnectCar();
 
-  carSocket = new net.Socket();
+  const socket = new net.Socket();
+  carSocket = socket;
   carSocket.setNoDelay(true);
   carSocket.connect(port, host, () => {
     carConnected = true;
     readBuffer = '';
     rxFrames = 0;
     parseMisses = 0;
-    broadcast({ type: 'status', carConnected, host, port });
+    broadcast({ type: 'status', carConnected, estop, host, port });
+    if (estop) sendRawToCar(STOP_FRAME);
     startPolling();
     console.log(`[bridge] connected to ${host}:${port}`);
   });
@@ -83,9 +159,11 @@ function connectCar(host, port) {
   });
 
   carSocket.on('close', () => {
+    if (carSocket !== socket) return; // replaced by a newer connection
     carConnected = false;
     stopPolling();
-    broadcast({ type: 'status', carConnected });
+    clearDriver();
+    broadcast({ type: 'status', carConnected, estop });
     console.log('[bridge] car socket closed');
   });
 }
