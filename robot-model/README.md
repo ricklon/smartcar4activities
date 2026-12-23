@@ -4,7 +4,7 @@ A 3D model of the car and a URDF for physics simulation.
 
 ![The model from the front and from the side](preview.png)
 
-**Nothing here has been measured on a real car yet.** The shape comes from ELEGOO's files and is close. Motor and wheel values come from sellers of the same standard parts. The other weights and the tire grip are typical values. [robot-dimensions.md](robot-dimensions.md) gives the source of every number and a list of what to measure.
+**The total weight, wheel size, track width, wheelbase, overall width and lens height have been measured on a real car.** The rest have not. The shape comes from ELEGOO's files and is close. Motor values and the wheel weight come from sellers of the same standard parts. The weights of the other parts and the tire grip are mostly typical values. [robot-dimensions.md](robot-dimensions.md) gives the source of every number and a list of what to measure.
 
 ## Files
 

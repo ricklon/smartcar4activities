@@ -1,6 +1,6 @@
 # Robot dimensions: ELEGOO Smart Robot Car V4.0
 
-Recorded 2026-12-22 from the ELEGOO kit files (2023.02.01 download). Nothing here has been measured on a real car yet. The same values are in `robot-dimensions.json` for code to load.
+Recorded 2026-12-22 from the ELEGOO kit files (2023.02.01 download). Values marked `measured` below come from a real car; the rest do not. The same values are in `robot-dimensions.json` for code to load.
 
 All lengths are in millimeters.
 
@@ -37,18 +37,18 @@ The origin is on the ground, on the centerline, midway between the front and rea
 | Item | Value | Status |
 |---|---|---|
 | Length | 231 | cad |
-| Width | 155 ± 10 | derived |
+| Width | 153 ± 2 | measured |
 | Height, to top of camera bracket | 177 ± 5 | derived |
 
 ## Wheels
 
 | Item | Value | Status |
 |---|---|---|
-| Diameter | 65 ± 2 | datasheet |
-| Width | 26.6 ± 0.6 | datasheet |
+| Diameter | 65.5 ± 0.5 | measured |
+| Width, across the tread | 25 | measured |
 | Rim diameter, inside the tire | 51.8 ± 0.5 | datasheet |
-| Wheelbase (front to rear axle) | 83 ± 3 | scaled |
-| Track width (left to right wheel centers) | 130 ± 10 | derived |
+| Wheelbase (front to rear axle) | 83 ± 1 | measured |
+| Track width (left to right wheel centers) | 128 ± 2 | measured |
 | Effective track width, for turning | not known | needs a spin test |
 
 ## Camera, with the servo centered
@@ -57,7 +57,7 @@ The origin is on the ground, on the centerline, midway between the front and rea
 |---|---|---|
 | Lens X (ahead of axle midpoint) | 93 ± 5 | scaled |
 | Lens Y | 0 ± 3 | scaled |
-| Lens Z (above ground) | 165 ± 5 | derived |
+| Lens Z (above ground) | 165 ± 3 | measured |
 | Upward tilt | 10° ± 3° | scaled |
 | Pan axis X | 85 ± 5 | scaled |
 
@@ -78,11 +78,11 @@ Two values from the plate STLs back up the scaled numbers. The motor mounting ho
 
 ## Mass, in grams
 
-ELEGOO's files give no weights, so these are the weakest numbers here.
+The whole car was weighed on 2026-12-22. ELEGOO's files give no weights, so the split between parts is still an estimate.
 
 | Item | Value | Status |
 |---|---|---|
-| Whole car | not known | weigh it |
+| Whole car | 788 | measured |
 | Sum of the parts below | about 848 | derived |
 | Each plate (STL volume × acrylic density) | 115 ± 10 | derived |
 | Each motor (30.6) with its aluminum block | 36 ± 2 | datasheet |
@@ -96,7 +96,7 @@ ELEGOO's files give no weights, so these are the weakest numbers here.
 | Pan head: bracket and ultrasonic sensor | 17 ± 4 | typical |
 | Camera with bracket | 20 ± 5 | typical |
 
-Once `mass.total` has a value, the URDF uses it and scales the chassis parts to match.
+The parts add up to 60 g more than the scale showed. The URDF uses the measured total: it keeps the wheel, pan head and camera weights, and scales the chassis parts to match.
 
 ## Motors, servo and tires
 
@@ -125,21 +125,23 @@ These are standard parts: a "TT" gearmotor with a 1:48 gearbox, and the yellow 6
 - **Stall torque:** the 6 V value is used as it is, because the diode and driver drop more voltage when the motors draw stall current. Some sellers also print "0.15 to 0.60 Nm", which does not agree with 0.8 kg·cm and is not used.
 - **Pushing hard:** each side's two motors share one channel of the driver. Two stalled motors would draw about 3 A, more than the 1.2 A the driver can supply continuously.
 
-**Wheel.** [Handsontec](https://handsontec.com/index.php/product/65mm-yellow-rim-rubber-wheel-for-robotics-car-2-pcs) lists a five-spoke wheel like the one in ELEGOO's manual: 65 mm across (66 in its drawing), 26.6 mm wide, 51.8 mm rim, 36 g. The page does not say whether 36 g is one wheel or the pair. Another shop's listing gives 36.33 g for one. Similar wheels are listed from 32.6 to 39 g.
+**Wheel.** [Handsontec](https://handsontec.com/index.php/product/65mm-yellow-rim-rubber-wheel-for-robotics-car-2-pcs) lists a five-spoke wheel like the one in ELEGOO's manual: 65 mm across (66 in its drawing), 26.6 mm wide, 51.8 mm rim, 36 g. The page does not say whether 36 g is one wheel or the pair. Another shop's listing gives 36.33 g for one. Similar wheels are listed from 32.6 to 39 g. The wheels on a real car measured 65 to 66 mm across with a 25 mm tread, so the model uses those sizes and takes only the rim and weight from the listing.
 
 No source gave a measured grip for these tires, or the inertia of the motor's rotor.
 
 ## Measure on a real car
 
-- [ ] Total weight, with battery: ______
+- [x] Total weight, with battery: 788 g
 - [ ] Weight of one wheel: ______
 - [ ] Weight of the battery box: ______
 - [ ] Bottom plate's top face to the axle center: ______
 - [ ] Wheel top speed, wheels off the ground (turns per second × 6.28): ______
-- [ ] Wheel diameter, with the car's weight on it: ______
-- [ ] Track width: ______
-- [ ] Overall width: ______
-- [ ] Lens height above ground: ______
+- [x] Wheel diameter: 65 to 66 mm
+- [x] Tread width: 25 mm
+- [x] Track width: about 128 mm
+- [x] Overall width: 153 mm
+- [x] Lens height above ground: about 165 mm
+- [x] Wheelbase: 83 mm
 - [ ] Camera tilt: ______
 - [ ] Effective track width, from the spin test below: ______
 
