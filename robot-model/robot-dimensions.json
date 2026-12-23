@@ -27,24 +27,24 @@
   },
   "overall": {
     "length": { "value": 231, "status": "cad" },
-    "width": { "value": 155, "tolerance": 10, "status": "derived", "measure_me": true },
+    "width": { "value": 153, "tolerance": 2, "status": "measured" },
     "height": { "value": 177, "tolerance": 5, "status": "derived" }
   },
   "wheels": {
     "count": 4,
     "drive": "skid steer",
-    "diameter": { "value": 65, "tolerance": 2, "status": "datasheet", "measure_me": true },
-    "width": { "value": 26.6, "tolerance": 0.6, "status": "datasheet" },
+    "diameter": { "value": 65.5, "tolerance": 0.5, "status": "measured" },
+    "width": { "value": 25, "status": "measured" },
     "rim_diameter": { "value": 51.8, "tolerance": 0.5, "status": "datasheet" },
-    "wheelbase": { "value": 83, "tolerance": 3, "status": "scaled" },
-    "track_width": { "value": 130, "tolerance": 10, "status": "derived", "measure_me": true },
+    "wheelbase": { "value": 83, "tolerance": 1, "status": "measured" },
+    "track_width": { "value": 128, "tolerance": 2, "status": "measured" },
     "effective_track_width": { "value": null, "status": null, "measure_me": true }
   },
   "camera": {
     "servo_position": "centered",
     "lens_x": { "value": 93, "tolerance": 5, "status": "scaled" },
     "lens_y": { "value": 0, "tolerance": 3, "status": "scaled" },
-    "lens_z": { "value": 165, "tolerance": 5, "status": "derived", "measure_me": true },
+    "lens_z": { "value": 165, "tolerance": 3, "status": "measured" },
     "tilt_up": { "value": 10, "tolerance": 3, "status": "scaled", "measure_me": true },
     "pan_axis_x": { "value": 85, "tolerance": 5, "status": "scaled" }
   },
@@ -60,7 +60,7 @@
   },
   "mass": {
     "units": "g",
-    "total": { "value": null, "status": null, "measure_me": true },
+    "total": { "value": 788, "status": "measured" },
     "plate_each": { "value": 115, "tolerance": 10, "status": "derived" },
     "motor_with_block_each": { "value": 36, "tolerance": 2, "status": "datasheet" },
     "pillar_each": { "value": 6.5, "tolerance": 1, "status": "typical" },
