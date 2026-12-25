@@ -16,6 +16,8 @@ A 3D model of the car and a URDF for physics simulation.
 | `build_urdf.py` | Writes the URDF from the JSON |
 | `check_model.py` | Loads the URDF in MuJoCo, checks its size, and drives it |
 | `drive_model.py` | Opens the car in MuJoCo's viewer so you can drive it |
+| `grip_sweep.py` | Spins the car at different tire grips and prints its turning width at each one |
+| `render_lesson.py` | Takes the pictures of the car used in the calibration lesson |
 | `meshes/` | STL files, one per moving part and color, in millimeters |
 | `cad/` | The SolidCraft design, a STEP copy, and the scripts that build and export it |
 
@@ -42,6 +44,19 @@ From the repository root:
 3. Run `uv run robot-model/check_model.py`.
 
 Wheel size, track width, wheelbase, lens position, camera tilt and weights need nothing more. The plate sizes and heights are built into the meshes, so `build_urdf.py` stops and says so if one of those changes. In that case, edit `cad/smartcar_v4.ts`, run it in an empty SolidCraft design with `run_script`, then run `cad/export_meshes.ts` the same way. Update `CAD_SHAPE` in `build_urdf.py` to match.
+
+## Update the calibration lesson
+
+The [Calibrate your robot car](https://ricklon.github.io/stem-lessons/calibrate-car/) lesson uses numbers and pictures from this model. After you change a measurement, run these from the repository root, with [stem-lessons](https://github.com/ricklon/stem-lessons) cloned next to this repository:
+
+```bash
+uv run robot-model/grip_sweep.py
+uv run robot-model/render_lesson.py --out ../stem-lessons/calibrate-car
+```
+
+The first prints a `const GRIP=...` line. Paste it over the one in `calibrate-car/index.html`. The lesson's text also says how far the turning width went (18 cm to 33 cm), and its list of measured numbers is typed in by hand, so check both.
+
+The turning width here is how far apart the wheels act when the car skids. More grip makes it wider, so the car turns less. The wheels chatter while they skid, and at high grip two runs can differ by about a centimeter, so the script averages 9 runs.
 
 ## Links and joints
 
