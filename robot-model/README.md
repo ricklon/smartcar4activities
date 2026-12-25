@@ -56,7 +56,7 @@ uv run robot-model/render_lesson.py --out ../stem-lessons/calibrate-car
 
 The first prints a `const GRIP=...` line. Paste it over the one in `calibrate-car/index.html`. The lesson's text also says how far the turning width went (18 cm to 33 cm), and its list of measured numbers is typed in by hand, so check both.
 
-The turning width here is how far apart the wheels act when the car skids. More grip makes it wider, so the car turns less. The wheels chatter while they skid, and at high grip two runs can differ by about a centimeter, so the script averages 9 runs.
+The turning width here is how far apart the wheels act when the car skids. More grip makes it wider, so the car turns less. The wheels chatter while they skid, and at high grip two runs can differ by up to 2 cm, so the script averages 9 runs.
 
 ## Links and joints
 
