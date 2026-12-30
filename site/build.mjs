@@ -232,6 +232,7 @@ function write(rel, html) {
 rmSync(OUT, { recursive: true, force: true });
 // The Coachable Robots brand kit (a copy of coachablerobots.org/brand; update it there first).
 cpSync(join(ROOT, "site", "brand"), join(OUT, "brand"), { recursive: true });
+cpSync(join(ROOT, "site", "robots.txt"), join(OUT, "robots.txt"));
 
 for (const page of ALL) {
   const { html } = render(page.src);
