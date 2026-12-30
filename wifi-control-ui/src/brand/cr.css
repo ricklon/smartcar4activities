@@ -108,7 +108,7 @@ code,kbd,samp,pre{font-family:var(--cr-mono)}
 .cr-top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--cr-deep) 94%,transparent);backdrop-filter:blur(8px)}
 .cr-top>.cr-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding:12px max(4vw,16px)}
 .cr-logo{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:700;color:var(--cr-ink);text-decoration:none}
-.cr-logo i{width:14px;height:14px;border-radius:4px;background:var(--cr-red);border:2px solid var(--cr-key-edge);box-shadow:16px 0 0 var(--cr-key),16px 0 0 2px var(--cr-key-edge)}
+.cr-logo i{width:16px;height:16px;border-radius:4px;background:var(--cr-red);border:2px solid var(--cr-key-edge);box-shadow:16px 0 0 -2px var(--cr-key),16px 0 0 var(--cr-key-edge)}
 .cr-logo span{margin-left:16px}
 .cr-top nav{display:flex;flex-wrap:wrap;gap:2px 22px}
 .cr-top nav a{color:var(--cr-ink);text-decoration:none;font-size:15px;font-weight:500;padding:8px 0}
